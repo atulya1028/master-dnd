@@ -203,8 +203,10 @@ Future<bool> showLogSessionSheet(
                   const SizedBox(height: Space.s16),
                   const OverlineText('Focus Stability Rating (1 – 5)'),
                   const SizedBox(height: Space.s8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (var r = 1; r <= 5; r++)
                         ChoiceChip(

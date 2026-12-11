@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../bloc/dnd/dnd_bloc.dart';
-import '../bloc/dnd/dnd_state.dart';
 import '../core/api_service.dart';
 import '../core/models.dart';
 import '../core/tokens.dart';
@@ -108,20 +105,43 @@ class _RulesScreenState extends State<RulesScreen> {
     return '$hourOfPeriod:$minuteStr $period';
   }
 
-  List<String> _availableProfileNames() {
-    final dndState = context.read<DndBloc>().state;
-    final list = switch (dndState) {
-      DndLoaded(:final profiles) => profiles.map((p) => p.name).toList(),
-      _ => <String>[],
-    };
-    return list;
-  }
+  bool _loadingRuleProfiles = false;
 
-  void _showRuleSheet({DndRule? existing}) {
-    if (_availableProfileNames().isEmpty) {
+  Future<void> _showRuleSheet({DndRule? existing}) async {
+    if (_loadingRuleProfiles) return;
+
+    _loadingRuleProfiles = true;
+    List<String> profileNames;
+
+    try {
+      final profiles = await ApiService.instance.getProfiles();
+
+      profileNames = profiles
+          .map((profile) => profile.name)
+          .where((name) => name.trim().isNotEmpty)
+          .toSet()
+          .toList();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to load profiles. Check your connection and retry.',
+            ),
+          ),
+        );
+      }
+      return;
+    } finally {
+      _loadingRuleProfiles = false;
+    }
+
+    if (!mounted) return;
+
+    if (profileNames.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Load or create a profile before configuring rules.'),
+          content: Text('Create a DND profile before configuring rules.'),
         ),
       );
       return;
@@ -152,7 +172,7 @@ class _RulesScreenState extends State<RulesScreen> {
     }
 
     List<String> selectedDays = List<String>.from(existing?.days ?? _allDays);
-    final profileNames = _availableProfileNames();
+
     String selectedProfile = existing?.targetProfileName.isNotEmpty == true
         ? existing!.targetProfileName
         : profileNames.first;
