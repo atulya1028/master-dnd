@@ -55,3 +55,8 @@ backend/.env
 
 # Widget Preview related
 .widget_preview/
+
+# Environment backups
+.env.save
+.env.*
+!.env.example

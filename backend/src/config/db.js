@@ -33,7 +33,7 @@ const connectDB = async () => {
     console.log(`[MongoDB] Initial connection established: ${conn.connection.host}/${conn.connection.name}`);
   } catch (err) {
     isConnected = false;
-    console.warn(`[MongoDB] Initial connection to ${uri} failed: ${err.message}`);
+    console.warn('[MongoDB] Initial connection failed:', err.name);
     console.warn(`[MongoDB] Operating in ultra-stable Hybrid mode with in-memory persistence.`);
   }
 };
