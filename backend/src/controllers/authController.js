@@ -65,47 +65,129 @@ const sendOtpHandler = async (req, res) => {
       : (useRealOtp ? generateOtp() : process.env.FIXED_DEV_OTP);
     const expiresAt = new Date(Date.now() + (isReviewerAccount ? 30 * 24 * 60 : 5) * 60 * 1000);
 
-    // Always store in memory for ultra-fast, 100% resilient verification
-    devStore.otps.set(identifier, {
-      identifier,
-      email: identifier,
-      otp: otpCode,
-      expiresAt,
-      verified: false,
-      attempts: 0,
-    });
+    let persisted = null;
 
-    // Also persist to MongoDB if connected
     if (getIsConnected()) {
       try {
-        await Otp.deleteMany({ identifier });
-        await Otp.create({
-          identifier,
-          email: identifier,
-          otp: otpCode,
-          expiresAt,
-          verified: false,
-          attempts: 0,
-        });
+        const issuedAt = new Date();
+        const cutoff = new Date(
+          issuedAt.getTime() - 60000
+        );
+
+        persisted = await Otp.findOneAndUpdate(
+          {
+            identifier,
+            $or: [
+              { issuedAt: { $lte: cutoff } },
+              { issuedAt: { $exists: false } }
+            ]
+          },
+          {
+            $set: {
+              email: identifier,
+              otp: otpCode,
+              issuedAt,
+              expiresAt,
+              verified: false,
+              attempts: 0
+            }
+          },
+          {
+            upsert: true,
+            returnDocument: 'after',
+            runValidators: true
+          }
+        );
+
       } catch (dbErr) {
-        console.warn('[sendOtpHandler] MongoDB OTP persistence warning:', dbErr.message);
+        if (dbErr.code === 11000) {
+          return res.status(429).json({
+            success: false,
+            message: 'Please wait before requesting another OTP.',
+            retryAfterSeconds: 60
+          });
+        }
+
+        console.warn(
+          '[sendOtpHandler] OTP persistence failed:',
+          dbErr.name
+        );
+
+        return res.status(503).json({
+          success: false,
+          message: 'Verification service temporarily unavailable.'
+        });
       }
+
+    } else if (isProduction) {
+      return res.status(503).json({
+        success: false,
+        message: 'Verification service temporarily unavailable.'
+      });
     }
 
-    // Deliver real email via SMTP in background so HTTP response returns instantly (<50ms)
-    sendOtpEmail(identifier, otpCode).catch((err) => {
-      console.error('[sendOtpEmail Background Error]:', err);
-    });
+    if (!isProduction) {
+      devStore.otps.set(identifier, {
+        identifier,
+        email: identifier,
+        otp: otpCode,
+        expiresAt,
+        verified: false,
+        attempts: 0
+      });
+    }
+
+    const delivery = await sendOtpEmail(
+      identifier,
+      otpCode
+    ).catch(() => ({
+      success: false,
+      delivered: false
+    }));
+
+    const accepted = Boolean(
+      delivery?.success && delivery?.delivered
+    );
+
+    const simulated = Boolean(
+      !isProduction && delivery?.simulated
+    );
+
+    if (!accepted && !simulated) {
+      if (persisted) {
+        try {
+          await Otp.deleteOne({
+            _id: persisted._id,
+            issuedAt: persisted.issuedAt
+          });
+        } catch (error) {
+          console.warn(
+            '[sendOtpHandler] OTP cleanup failed:',
+            error.name
+          );
+        }
+      }
+
+      devStore.otps.delete(identifier);
+
+      return res.status(502).json({
+        success: false,
+        message: 'Unable to send verification email. Please try again.'
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: `OTP sent successfully to ${identifier}.`,
+      message: accepted
+        ? 'Verification email submitted successfully.'
+        : 'Development OTP generated.',
       identifier,
       email: identifier,
       channel: 'email',
       expiresInSeconds: 300,
-      delivered: true,
+      delivered: accepted
     });
+
   } catch (error) {
     console.error('[sendOtpHandler] Error:', error);
     return res.status(500).json({
@@ -125,7 +207,7 @@ const verifyOtpHandler = async (req, res) => {
     const rawTarget = req.body.email || req.body.identifier || req.body.phone;
     const { otp } = req.body;
 
-    if (!rawTarget || !otp) {
+    if (!isValidEmail(rawTarget) || !otp) {
       return res.status(400).json({
         success: false,
         message: 'A valid email address and 6-digit OTP code are required.',
@@ -154,68 +236,115 @@ const verifyOtpHandler = async (req, res) => {
       reviewerEmail && reviewerOtp && identifier === reviewerEmail && trimmedOtp === reviewerOtp
     );
 
-    let record = null;
     if (!isReviewerMatch) {
+      if (!/^\d{6}$/.test(trimmedOtp)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Enter a valid 6-digit OTP.'
+        });
+      }
+
       if (getIsConnected()) {
-        try {
-          record = await Otp.findOne({
-            $or: [{ identifier }, { email: identifier }],
-          }).sort({ createdAt: -1 });
-        } catch (dbErr) {
-          console.warn('[verifyOtpHandler] MongoDB OTP lookup warning:', dbErr.message);
+        const record = await Otp.findOne({
+          $or: [{ identifier }, { email: identifier }]
+        }).sort({ createdAt: -1 });
+
+        if (!record || record.verified ||
+            new Date() >= new Date(record.expiresAt)) {
+          return res.status(400).json({
+            success: false,
+            message: 'OTP expired, already used or unavailable. Request a new code.'
+          });
         }
-      }
-      if (!record) {
-        record = devStore.otps.get(identifier);
-      }
 
-      // Check if OTP was requested
-      if (!record) {
-        return res.status(400).json({
-          success: false,
-          message: 'No active OTP request found. Please request a new code.',
-        });
-      }
-
-      // Check if expired
-      if (new Date() > new Date(record.expiresAt)) {
-        return res.status(400).json({
-          success: false,
-          message: 'This OTP code has expired. Please tap Resend Code.',
-        });
-      }
-
-      // Check attempt lockout
-      if (record.attempts >= 5) {
-        return res.status(429).json({
-          success: false,
-          message: 'Too many incorrect attempts. Please request a new code.',
-        });
-      }
-
-      // Strictly enforce real OTP verification
-      const isMatch = record.otp === trimmedOtp;
-
-      if (!isMatch) {
-        record.attempts = (record.attempts || 0) + 1;
-        if (getIsConnected() && typeof record.save === 'function') {
-          try {
-            await record.save();
-          } catch (_) {}
+        if (record.attempts >= 5) {
+          return res.status(429).json({
+            success: false,
+            message: 'Too many incorrect attempts. Request a new code.'
+          });
         }
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid verification code. Please check and try again.',
-          attemptsLeft: 5 - record.attempts,
-        });
-      }
 
-      // Mark OTP as verified
-      record.verified = true;
-      if (getIsConnected() && typeof record.save === 'function') {
-        try {
-          await record.save();
-        } catch (_) {}
+        const filter = {
+          _id: record._id,
+          issuedAt: record.issuedAt || { $exists: false },
+          verified: false,
+          expiresAt: { $gt: new Date() },
+          attempts: { $lt: 5 }
+        };
+
+        if (record.otp !== trimmedOtp) {
+          const failed = await Otp.findOneAndUpdate(
+            { ...filter, otp: { $ne: trimmedOtp } },
+            { $inc: { attempts: 1 } },
+            { returnDocument: 'after' }
+          );
+
+          if (!failed) {
+            return res.status(400).json({
+              success: false,
+              message: 'OTP unavailable. Request a new code.'
+            });
+          }
+
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid verification code.',
+            attemptsLeft: Math.max(0, 5 - failed.attempts)
+          });
+        }
+
+        const consumed = await Otp.findOneAndUpdate(
+          { ...filter, otp: trimmedOtp },
+          { $set: { verified: true } },
+          { returnDocument: 'after' }
+        );
+
+        if (!consumed) {
+          return res.status(400).json({
+            success: false,
+            message: 'OTP already used or unavailable.'
+          });
+        }
+
+        devStore.otps.delete(identifier);
+
+      } else {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({
+            success: false,
+            message: 'Authentication temporarily unavailable.'
+          });
+        }
+
+        const record = devStore.otps.get(identifier);
+
+        if (!record || record.verified ||
+            new Date() >= new Date(record.expiresAt)) {
+          return res.status(400).json({
+            success: false,
+            message: 'OTP expired or unavailable.'
+          });
+        }
+
+        if (record.attempts >= 5) {
+          return res.status(429).json({
+            success: false,
+            message: 'Too many incorrect attempts.'
+          });
+        }
+
+        if (record.otp !== trimmedOtp) {
+          record.attempts = (record.attempts || 0) + 1;
+
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid verification code.',
+            attemptsLeft: Math.max(0, 5 - record.attempts)
+          });
+        }
+
+        record.verified = true;
+        devStore.otps.delete(identifier);
       }
     }
 
@@ -228,42 +357,86 @@ const verifyOtpHandler = async (req, res) => {
         user = await User.findOne({ email: identifier });
 
         if (!user) {
-          user = await User.create({
-            phone: '',
-            email: identifier,
-            name: '',
-            avatar: identifier.charAt(0).toUpperCase() || 'A',
-            isProfileComplete: false,
-            dndEnabled: false,
-            hasSeededDefaults: true,
-            customDurations: DEFAULT_DURATIONS,
-            customContactCategories: DEFAULT_CONTACT_CATEGORIES,
-            customWhitelistOptions: DEFAULT_WHITELIST_OPTIONS,
-          });
-          isNewUser = true;
+          try {
+            const result = await User.db.transaction(async (session) => {
+              const existing = await User.findOne({
+                email: identifier
+              }).session(session);
 
-          // Seed initial default DND profiles for this user
-          const defaultProfiles = devStore.getDefaultProfiles(user._id);
-          for (const p of defaultProfiles) {
-            const { _id, ...rest } = p;
-            try {
-              await DndProfile.create(rest);
-            } catch (_) {}
-          }
+              if (existing) {
+                return { user: existing, isNewUser: false };
+              }
 
-          // Seed default rules
-          const defaultRules = devStore.getDefaultRules(user._id);
-          for (const r of defaultRules) {
-            const { _id, ...rest } = r;
-            try {
-              await DndRule.create(rest);
-            } catch (_) {}
+              const created = new User({
+                phone: '',
+                email: identifier,
+                name: '',
+                avatar: identifier.charAt(0).toUpperCase() || 'A',
+                isProfileComplete: false,
+                dndEnabled: false,
+                hasSeededDefaults: true,
+                customDurations: DEFAULT_DURATIONS,
+                customContactCategories: DEFAULT_CONTACT_CATEGORIES,
+                customWhitelistOptions: DEFAULT_WHITELIST_OPTIONS,
+              });
+
+              await created.save({ session });
+
+              const profiles = devStore
+                .getDefaultProfiles(created._id)
+                .map(({ _id, ...rest }) => rest);
+
+              await DndProfile.insertMany(profiles, {
+                session,
+                ordered: true
+              });
+
+              const rules = devStore
+                .getDefaultRules(created._id)
+                .map(({ _id, ...rest }) => rest);
+
+              await DndRule.insertMany(rules, {
+                session,
+                ordered: true
+              });
+
+              return { user: created, isNewUser: true };
+            });
+
+            user = result.user;
+            isNewUser = result.isNewUser;
+            user.$session(null);
+
+          } catch (error) {
+            if (error.code !== 11000) throw error;
+
+            user = await User.findOne({ email: identifier });
+
+            if (!user) throw error;
+
+            isNewUser = false;
           }
         }
+
       } catch (dbErr) {
-        console.warn('[verifyOtpHandler] MongoDB User lookup/create failed, falling back:', dbErr.message);
+        console.warn(
+          '[verifyOtpHandler] Account initialization failed:',
+          dbErr.name
+        );
+
+        if (process.env.NODE_ENV === 'production') {
+          throw dbErr;
+        }
+
         user = null;
       }
+    }
+
+    if (!user && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        message: 'Account database unavailable. Please try again.'
+      });
     }
 
     if (!user) {

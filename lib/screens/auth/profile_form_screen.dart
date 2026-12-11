@@ -23,7 +23,16 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
   String _selectedAvatar = 'A';
   String? _localError;
 
-  final List<String> _avatarChoices = const ['A', 'D', 'M', 'R', 'S', '🌙', '⚡', '🛡️'];
+  final List<String> _avatarChoices = const [
+    'A',
+    'D',
+    'M',
+    'R',
+    'S',
+    '🌙',
+    '⚡',
+    '🛡️',
+  ];
 
   @override
   void initState() {
@@ -51,6 +60,21 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
     super.dispose();
   }
 
+  Widget _avatarBadge(String avatar, {required TextStyle style}) {
+    final icon = switch (avatar) {
+      '🌙' => Icons.dark_mode,
+      '⚡' => Icons.bolt,
+      '🛡️' => Icons.shield_outlined,
+      _ => null,
+    };
+
+    if (icon != null) {
+      return Icon(icon, color: style.color, size: style.fontSize ?? 18);
+    }
+
+    return Text(avatar, style: style);
+  }
+
   void _handleSave() {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -59,12 +83,14 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
     }
 
     setState(() => _localError = null);
-    context.read<AuthBloc>().add(AuthCompleteProfileRequested(
-          name: name,
-          email: _emailController.text.trim(),
-          avatar: _selectedAvatar,
-          bio: _bioController.text.trim(),
-        ));
+    context.read<AuthBloc>().add(
+      AuthCompleteProfileRequested(
+        name: name,
+        email: _emailController.text.trim(),
+        avatar: _selectedAvatar,
+        bio: _bioController.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -92,7 +118,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
           body: SafeArea(
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(horizontal: Space.s24, vertical: Space.s16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.s24,
+                vertical: Space.s16,
+              ),
               children: [
                 Text('Step 2: Profile Setup', style: context.text.labelSmall),
                 const SizedBox(height: Space.s12),
@@ -100,7 +129,9 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 const SizedBox(height: Space.s8),
                 Text(
                   'Personalize how Master DND greets you and organizes quiet hours.',
-                  style: context.text.bodyMedium!.copyWith(color: c.textSecondary),
+                  style: context.text.bodyMedium!.copyWith(
+                    color: c.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: Space.s24),
 
@@ -115,9 +146,11 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                       border: Border.all(color: c.accent, width: 2),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
+                    child: _avatarBadge(
                       _selectedAvatar,
-                      style: context.text.displayLarge!.copyWith(color: c.accent),
+                      style: context.text.displayLarge!.copyWith(
+                        color: c.accent,
+                      ),
                     ),
                   ),
                 ),
@@ -134,7 +167,7 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                       child: CircleAvatar(
                         radius: 20,
                         backgroundColor: isSelected ? c.accent : c.surfaceAlt,
-                        child: Text(
+                        child: _avatarBadge(
                           av,
                           style: TextStyle(
                             color: isSelected ? c.onAccent : c.textPrimary,
@@ -152,7 +185,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
@@ -162,8 +198,11 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                         border: InputBorder.none,
                       ),
                       onChanged: (val) {
-                        if (val.isNotEmpty && _avatarChoices.contains(val[0].toUpperCase())) {
-                          setState(() => _selectedAvatar = val[0].toUpperCase());
+                        if (val.isNotEmpty &&
+                            _avatarChoices.contains(val[0].toUpperCase())) {
+                          setState(
+                            () => _selectedAvatar = val[0].toUpperCase(),
+                          );
                         }
                       },
                     ),
@@ -176,7 +215,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -195,7 +237,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _bioController,
                       style: context.text.titleMedium,
@@ -219,7 +264,10 @@ class _ProfileFormScreenState extends State<ProfileFormScreen> {
                 if (isLoading)
                   const Center(child: CircularProgressIndicator())
                 else
-                  AppButton('Complete & Open Dashboard', onPressed: _handleSave),
+                  AppButton(
+                    'Complete & Open Dashboard',
+                    onPressed: _handleSave,
+                  ),
                 const SizedBox(height: Space.s24),
               ],
             ),

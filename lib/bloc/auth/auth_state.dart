@@ -22,6 +22,10 @@ class AuthLoading extends AuthBlocState {
   List<Object?> get props => [message];
 }
 
+class AuthSessionCheckFailed extends AuthBlocState {
+  const AuthSessionCheckFailed();
+}
+
 class AuthUnauthenticated extends AuthBlocState {
   const AuthUnauthenticated({this.message});
 

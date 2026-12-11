@@ -17,22 +17,23 @@ const createTransporter = () => {
     port,
     secure,
     auth: { user, pass },
-    tls: { rejectUnauthorized: false },
+    requireTLS: !secure,
+    tls: { rejectUnauthorized: true },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
   });
 };
 
 const sendOtpEmail = async (toEmail, otpCode) => {
-  console.log('----------------------------------------------------');
-  console.log(`[EMAIL OTP SERVICE - NODEMAILER]`);
-  console.log(`  To: ${toEmail}`);
-  console.log(`  OTP Code: ${otpCode}`);
-  console.log(`  Subject: Your Master DND Verification Code`);
-  console.log('----------------------------------------------------');
-
   const transporter = createTransporter();
   if (!transporter) {
-    console.warn('[Nodemailer] SMTP settings not fully configured in .env. Logged to console.');
-    return { success: true, delivered: false, simulated: true };
+    console.warn('[Nodemailer] SMTP settings not fully configured in .env. Email not sent.');
+    return {
+      success: false,
+      delivered: false,
+      simulated: process.env.NODE_ENV !== 'production'
+    };
   }
 
   try {
@@ -41,7 +42,7 @@ const sendOtpEmail = async (toEmail, otpCode) => {
     const info = await transporter.sendMail({
       from: fromAddress,
       to: toEmail,
-      subject: `Your Master DND Verification Code: ${otpCode}`,
+      subject: 'Your Master DND Verification Code',
       priority: 'high',
       headers: {
         'X-Priority': '1 (Highest)',
@@ -66,11 +67,31 @@ const sendOtpEmail = async (toEmail, otpCode) => {
       `,
     });
 
-    console.log(`[Nodemailer] Email successfully delivered to ${toEmail}. Message ID: ${info.messageId}`);
-    return { success: true, delivered: true, messageId: info.messageId };
+    const accepted =
+      Array.isArray(info.accepted) &&
+      info.accepted.length > 0;
+
+    if (!accepted) {
+      return { success: false, delivered: false };
+    }
+
+    console.log('[Nodemailer] OTP email accepted by SMTP');
+
+    return {
+      success: true,
+      delivered: true
+    };
+
   } catch (err) {
-    console.error(`[Nodemailer] Failed to send email to ${toEmail}:`, err.message);
-    return { success: true, delivered: false, error: err.message };
+    console.error(
+      '[Nodemailer] Email submission failed:',
+      err.name
+    );
+
+    return {
+      success: false,
+      delivered: false
+    };
   }
 };
 

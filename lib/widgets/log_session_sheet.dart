@@ -10,20 +10,23 @@ import 'widgets.dart';
 
 /// Shared bottom sheet for manually logging a DND / focus session & stability rating
 /// directly into MongoDB.
-Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileName}) async {
+Future<bool> showLogSessionSheet(
+  BuildContext context, {
+  String? initialProfileName,
+}) async {
   final dndState = context.read<DndBloc>().state;
   final profiles = switch (dndState) {
-    DndLoaded(:final profiles) when profiles.isNotEmpty => profiles,
-    _ => sampleProfiles,
+    DndLoaded(:final profiles) => profiles,
+    _ => <DndProfile>[],
   };
 
   final profileNames = profiles.map((p) => p.name).toList();
-  String selectedProfile = initialProfileName != null && initialProfileName.isNotEmpty
+  String selectedProfile =
+      initialProfileName != null && profileNames.contains(initialProfileName)
       ? initialProfileName
-      : (profiles.where((p) => p.active).firstOrNull?.name ?? profileNames.first);
-  if (!profileNames.contains(selectedProfile)) {
-    profileNames.insert(0, selectedProfile);
-  }
+      : (profiles.where((p) => p.active).firstOrNull?.name ??
+            profileNames.firstOrNull ??
+            '');
 
   final durationCtrl = TextEditingController(text: '45');
   final silencedCtrl = TextEditingController(text: '5');
@@ -33,7 +36,7 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
 
   int stabilityRating = 4;
   bool completedFull = true;
-  bool useCustomProfile = false;
+  bool useCustomProfile = profileNames.isEmpty;
   bool isSaving = false;
 
   final result = await showModalBottomSheet<bool>(
@@ -64,7 +67,10 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                       Icon(Icons.analytics_outlined, color: c.accent, size: 26),
                       const SizedBox(width: Space.s12),
                       Expanded(
-                        child: Text('Log Quiet Session & Stability', style: ctx.text.titleLarge),
+                        child: Text(
+                          'Log Quiet Session & Stability',
+                          style: ctx.text.titleLarge,
+                        ),
                       ),
                     ],
                   ),
@@ -78,7 +84,8 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                       for (final name in profileNames)
                         ChoiceChip(
                           label: Text(name),
-                          selected: !useCustomProfile && selectedProfile == name,
+                          selected:
+                              !useCustomProfile && selectedProfile == name,
                           onSelected: (_) => setModalState(() {
                             useCustomProfile = false;
                             selectedProfile = name;
@@ -87,7 +94,8 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                       ChoiceChip(
                         label: const Text('+ Custom'),
                         selected: useCustomProfile,
-                        onSelected: (_) => setModalState(() => useCustomProfile = true),
+                        onSelected: (_) =>
+                            setModalState(() => useCustomProfile = true),
                       ),
                     ],
                   ),
@@ -95,7 +103,10 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                     const SizedBox(height: Space.s12),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: customProfileCtrl,
                           style: ctx.text.titleMedium,
@@ -118,12 +129,17 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                             const SizedBox(height: Space.s8),
                             DndCard(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.s16,
+                                  vertical: 4,
+                                ),
                                 child: TextField(
                                   controller: durationCtrl,
                                   keyboardType: TextInputType.number,
                                   style: ctx.text.titleMedium,
-                                  decoration: const InputDecoration(border: InputBorder.none),
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                  ),
                                 ),
                               ),
                             ),
@@ -139,12 +155,17 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                             const SizedBox(height: Space.s8),
                             DndCard(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.s16,
+                                  vertical: 4,
+                                ),
                                 child: TextField(
                                   controller: silencedCtrl,
                                   keyboardType: TextInputType.number,
                                   style: ctx.text.titleMedium,
-                                  decoration: const InputDecoration(border: InputBorder.none),
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                  ),
                                 ),
                               ),
                             ),
@@ -160,12 +181,17 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                             const SizedBox(height: Space.s8),
                             DndCard(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.s16,
+                                  vertical: 4,
+                                ),
                                 child: TextField(
                                   controller: allowedCtrl,
                                   keyboardType: TextInputType.number,
                                   style: ctx.text.titleMedium,
-                                  decoration: const InputDecoration(border: InputBorder.none),
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                  ),
                                 ),
                               ),
                             ),
@@ -184,14 +210,18 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                         ChoiceChip(
                           label: Text('$r ★'),
                           selected: stabilityRating == r,
-                          onSelected: (_) => setModalState(() => stabilityRating = r),
+                          onSelected: (_) =>
+                              setModalState(() => stabilityRating = r),
                         ),
                     ],
                   ),
                   const SizedBox(height: Space.s12),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Completed without early exit', style: ctx.text.labelLarge),
+                    title: Text(
+                      'Completed without early exit',
+                      style: ctx.text.labelLarge,
+                    ),
                     subtitle: Text(
                       'Did you stay in DND until your planned end?',
                       style: ctx.text.bodySmall,
@@ -204,7 +234,10 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                   const SizedBox(height: Space.s8),
                   DndCard(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.s16,
+                        vertical: 4,
+                      ),
                       child: TextField(
                         controller: notesCtrl,
                         style: ctx.text.bodyLarge,
@@ -219,29 +252,45 @@ Future<bool> showLogSessionSheet(BuildContext context, {String? initialProfileNa
                   if (isSaving)
                     const Center(child: CircularProgressIndicator())
                   else
-                    AppButton('Save to Database', onPressed: () async {
-                      final prof = useCustomProfile && customProfileCtrl.text.trim().isNotEmpty
-                          ? customProfileCtrl.text.trim()
-                          : selectedProfile;
-                      final mins = int.tryParse(durationCtrl.text.trim()) ?? 30;
-                      final sil = int.tryParse(silencedCtrl.text.trim()) ?? 0;
-                      final allow = int.tryParse(allowedCtrl.text.trim()) ?? 0;
+                    AppButton(
+                      'Save to Database',
+                      onPressed: () async {
+                        final prof = useCustomProfile
+                            ? customProfileCtrl.text.trim()
+                            : selectedProfile;
 
-                      setModalState(() => isSaving = true);
-                      final saved = await ApiService.instance.createActivityLog(
-                        profileName: prof,
-                        durationMinutes: mins < 1 ? 1 : mins,
-                        plannedMinutes: mins < 1 ? 1 : mins,
-                        completedWithoutEarlyExit: completedFull,
-                        silencedCount: sil < 0 ? 0 : sil,
-                        letThroughCount: allow < 0 ? 0 : allow,
-                        focusStabilityRating: stabilityRating,
-                        notes: notesCtrl.text.trim(),
-                      );
-                      if (modalCtx.mounted) {
-                        Navigator.of(modalCtx).pop(saved != null);
-                      }
-                    }),
+                        if (prof.isEmpty) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter a profile name'),
+                            ),
+                          );
+                          return;
+                        }
+
+                        final mins =
+                            int.tryParse(durationCtrl.text.trim()) ?? 30;
+                        final sil = int.tryParse(silencedCtrl.text.trim()) ?? 0;
+                        final allow =
+                            int.tryParse(allowedCtrl.text.trim()) ?? 0;
+
+                        setModalState(() => isSaving = true);
+                        final saved = await ApiService.instance
+                            .createActivityLog(
+                              profileName: prof,
+                              durationMinutes: mins < 1 ? 1 : mins,
+                              plannedMinutes: mins < 1 ? 1 : mins,
+                              completedWithoutEarlyExit: completedFull,
+                              silencedCount: sil < 0 ? 0 : sil,
+                              letThroughCount: allow < 0 ? 0 : allow,
+                              focusStabilityRating: stabilityRating,
+                              notes: notesCtrl.text.trim(),
+                            );
+                        if (modalCtx.mounted) {
+                          Navigator.of(modalCtx).pop(saved != null);
+                        }
+                      },
+                    ),
                 ],
               ),
             ),

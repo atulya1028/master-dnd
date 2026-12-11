@@ -20,6 +20,9 @@ const otpSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    issuedAt: {
+      type: Date,
+    },
     expiresAt: {
       type: Date,
       required: true,
@@ -37,6 +40,11 @@ const otpSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+otpSchema.index(
+  { identifier: 1 },
+  { unique: true, name: 'identifier_unique' }
 );
 
 module.exports = mongoose.model('Otp', otpSchema);

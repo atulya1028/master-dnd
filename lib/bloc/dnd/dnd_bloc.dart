@@ -6,8 +6,8 @@ import 'dnd_state.dart';
 
 class DndBloc extends Bloc<DndEvent, DndState> {
   DndBloc({ApiService? apiService})
-      : _api = apiService ?? ApiService.instance,
-        super(const DndInitial()) {
+    : _api = apiService ?? ApiService.instance,
+      super(const DndInitial()) {
     on<DndLoadRequested>(_onLoadRequested);
     on<DndToggleProfileRequested>(_onToggleProfileRequested);
     on<DndSaveProfileRequested>(_onSaveProfileRequested);
@@ -21,11 +21,16 @@ class DndBloc extends Bloc<DndEvent, DndState> {
     Emitter<DndState> emit,
   ) async {
     emit(const DndLoading());
+
     try {
-      final list = await _api.getProfiles();
-      emit(DndLoaded(profiles: list));
-    } catch (e) {
-      emit(DndError(e.toString().replaceAll('Exception: ', '')));
+      final profiles = await _api.getProfiles();
+      emit(DndLoaded(profiles: profiles));
+    } catch (_) {
+      emit(
+        const DndError(
+          'Unable to load profiles. Check your connection and retry.',
+        ),
+      );
     }
   }
 
@@ -33,23 +38,26 @@ class DndBloc extends Bloc<DndEvent, DndState> {
     DndToggleProfileRequested event,
     Emitter<DndState> emit,
   ) async {
-    if (state is! DndLoaded) return;
-    final currentList = (state as DndLoaded).profiles;
+    final current = state;
 
-    final updatedList = [
-      for (final p in currentList)
-        p.copyWith(
-          active: p.id == event.profileId
-              ? event.active
-              : (event.active ? false : p.active),
+    if (current is! DndLoaded) return;
+
+    final target = current.profiles
+        .where((profile) => profile.id == event.profileId)
+        .firstOrNull;
+
+    if (target == null) return;
+
+    try {
+      await _api.updateDndProfile(target.copyWith(active: event.active));
+
+      add(const DndLoadRequested());
+    } catch (_) {
+      emit(
+        const DndError(
+          'Profile update could not be confirmed. Refresh and retry.',
         ),
-    ];
-
-    emit(DndLoaded(profiles: updatedList));
-
-    final targetProfile = updatedList.where((p) => p.id == event.profileId).firstOrNull;
-    if (targetProfile != null) {
-      await _api.updateDndProfile(targetProfile);
+      );
     }
   }
 
@@ -57,19 +65,55 @@ class DndBloc extends Bloc<DndEvent, DndState> {
     DndSaveProfileRequested event,
     Emitter<DndState> emit,
   ) async {
-    if (event.profile.id.isEmpty) {
-      await _api.createDndProfile(event.profile);
-    } else {
-      await _api.updateDndProfile(event.profile);
+    var success = false;
+
+    try {
+      if (event.profile.id.isEmpty) {
+        final created = await _api.createDndProfile(event.profile);
+
+        if (created == null) {
+          throw Exception('Profile creation failed');
+        }
+      } else {
+        await _api.updateDndProfile(event.profile);
+      }
+
+      success = true;
+      add(const DndLoadRequested());
+    } catch (_) {
+      emit(
+        const DndError(
+          'Profile save could not be confirmed. Refresh before retrying.',
+        ),
+      );
+    } finally {
+      event.onCompleted?.call(success);
     }
-    add(const DndLoadRequested());
   }
 
   Future<void> _onDeleteProfileRequested(
     DndDeleteProfileRequested event,
     Emitter<DndState> emit,
   ) async {
-    await _api.deleteDndProfile(event.profileId);
-    add(const DndLoadRequested());
+    var success = false;
+
+    try {
+      final deleted = await _api.deleteDndProfile(event.profileId);
+
+      if (!deleted) {
+        throw Exception('Profile deletion failed');
+      }
+
+      success = true;
+      add(const DndLoadRequested());
+    } catch (_) {
+      emit(
+        const DndError(
+          'Profile deletion could not be confirmed. Refresh and retry.',
+        ),
+      );
+    } finally {
+      event.onCompleted?.call(success);
+    }
   }
 }

@@ -49,22 +49,17 @@ async function fetchUserProfiles(userId, reqUser) {
 
   if (getIsConnected() && isValidObjectId(userId)) {
     try {
-      profiles = await DndProfile.find({ userId }).sort({ createdAt: 1 });
-      if (profiles.length === 0 && !alreadySeeded) {
-        const defs = devStore.getDefaultProfiles(userId);
-        for (const p of defs) {
-          const { _id, ...rest } = p;
-          try {
-            await DndProfile.create(rest);
-          } catch (_) {}
-        }
-        await markDefaultsSeeded(userId);
-        profiles = await DndProfile.find({ userId }).sort({ createdAt: 1 });
-      }
-      return profiles;
+      return await DndProfile.find({ userId }).sort({ createdAt: 1 });
     } catch (dbErr) {
-      console.warn('[fetchUserProfiles] MongoDB query failed, falling back:', dbErr.message);
+      if (process.env.NODE_ENV === 'production') {
+        throw dbErr;
+      }
+      console.warn('[fetchUserProfiles] Database query failed:', dbErr.name);
     }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Profiles database unavailable');
   }
 
   for (const p of devStore.profiles.values()) {
@@ -87,22 +82,17 @@ async function fetchUserRules(userId, reqUser) {
 
   if (getIsConnected() && isValidObjectId(userId)) {
     try {
-      rules = await DndRule.find({ userId }).sort({ createdAt: 1 });
-      if (rules.length === 0 && !alreadySeeded) {
-        const defs = devStore.getDefaultRules(userId);
-        for (const r of defs) {
-          const { _id, ...rest } = r;
-          try {
-            await DndRule.create(rest);
-          } catch (_) {}
-        }
-        await markDefaultsSeeded(userId);
-        rules = await DndRule.find({ userId }).sort({ createdAt: 1 });
-      }
-      return rules;
+      return await DndRule.find({ userId }).sort({ createdAt: 1 });
     } catch (dbErr) {
-      console.warn('[fetchUserRules] MongoDB query failed, falling back:', dbErr.message);
+      if (process.env.NODE_ENV === 'production') {
+        throw dbErr;
+      }
+      console.warn('[fetchUserRules] Database query failed:', dbErr.name);
     }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Rules database unavailable');
   }
 
   for (const r of devStore.rules.values()) {
@@ -225,6 +215,13 @@ const createProfileHandler = async (req, res) => {
       }
     }
 
+    if (!newProfile && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        message: 'Profile database unavailable',
+      });
+    }
+
     if (!newProfile) {
       const id = devStore.genId();
       newProfile = {
@@ -285,11 +282,8 @@ const updateProfileHandler = async (req, res) => {
 
     if (getIsConnected() && isValidObjectId(id) && isValidObjectId(userId)) {
       try {
-        if (active === true) {
-          await DndProfile.updateMany({ userId }, { active: false });
-        }
-
-        updated = await DndProfile.findOneAndUpdate(
+        const updateTarget = (session = null) =>
+          DndProfile.findOneAndUpdate(
           { _id: id, userId },
           {
             $set: {
@@ -309,11 +303,50 @@ const updateProfileHandler = async (req, res) => {
               ...(customTag !== undefined && { customTag }),
             },
           },
-          { new: true }
+          { returnDocument: 'after', runValidators: true, session }
         );
+
+        if (active === true) {
+          await mongoose.connection.transaction(async (session) => {
+            updated = await updateTarget(session);
+            if (updated) {
+              await DndProfile.updateMany(
+                { userId, _id: { $ne: id } },
+                { $set: { active: false } },
+                { session }
+              );
+            }
+          });
+        } else {
+          updated = await updateTarget();
+        }
       } catch (dbErr) {
+        updated = null;
+        if (process.env.NODE_ENV === 'production') throw dbErr;
         console.warn('[updateProfileHandler] MongoDB update warning:', dbErr.message);
       }
+    }
+
+    if (process.env.NODE_ENV === 'production') {
+      if (!getIsConnected()) {
+        return res.status(503).json({
+          success: false,
+          message: 'Profile database unavailable',
+        });
+      }
+
+      if (!updated) {
+        return res.status(404).json({
+          success: false,
+          message: 'Profile not found',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Profile updated',
+        profile: serializeProfile(updated),
+      });
     }
 
     const profile = devStore.profiles.get(id);
@@ -365,20 +398,51 @@ const deleteProfileHandler = async (req, res) => {
     const { id } = req.params;
     const userId = (req.user._id || req.user.id).toString();
 
-    if (getIsConnected() && isValidObjectId(id) && isValidObjectId(userId)) {
-      try {
-        await DndProfile.findOneAndDelete({ _id: id, userId });
-      } catch (dbErr) {
-        console.warn('[deleteProfileHandler] MongoDB delete warning:', dbErr.message);
+    if (getIsConnected() &&
+        isValidObjectId(id) &&
+        isValidObjectId(userId)) {
+
+      const deleted = await DndProfile.findOneAndDelete({
+        _id: id,
+        userId,
+      });
+
+      if (!deleted) {
+        return res.status(404).json({
+          success: false,
+          message: 'Profile not found',
+        });
+      }
+    } else {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(getIsConnected() ? 404 : 503).json({
+          success: false,
+          message: 'Profile not found or database unavailable',
+        });
+      }
+
+      const profile = devStore.profiles.get(id);
+
+      if (!profile || String(profile.userId) !== userId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Profile not found',
+        });
       }
     }
 
     devStore.profiles.delete(id);
     await markDefaultsSeeded(userId);
 
-    return res.status(200).json({ success: true, message: 'Profile deleted' });
+    return res.status(200).json({
+      success: true,
+      message: 'Profile deleted',
+    });
   } catch (error) {
-    return res.status(500).json({ success: false, message: 'Failed to delete profile' });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to delete profile',
+    });
   }
 };
 
@@ -1188,14 +1252,29 @@ const getStabilityReportHandler = async (req, res) => {
     // Build time-series trend buckets
     const trend = [];
     const bucketCount = range === '0' ? 7 : range === '1' ? 6 : range === '2' ? 6 : 6;
-    const bucketSpanDays = Math.max(1, Math.ceil(periodDays / bucketCount));
+
 
     for (let i = 0; i < bucketCount; i++) {
-      const bStart = new Date(startDate.getTime() + i * bucketSpanDays * 86400000);
-      const bEnd =
-        i === bucketCount - 1
-          ? todayEnd
-          : new Date(bStart.getTime() + bucketSpanDays * 86400000 - 1);
+      const startOffset = Math.floor(
+        i * periodDays / bucketCount
+      );
+
+      const endOffset = Math.floor(
+        (i + 1) * periodDays / bucketCount
+      );
+
+      const bucketSpanDays = endOffset - startOffset;
+
+      const bStart = new Date(
+        startDate.getTime() + startOffset * 86400000
+      );
+
+      const bEnd = new Date(
+        Math.min(
+          todayEnd.getTime(),
+          startDate.getTime() + endOffset * 86400000 - 1
+        )
+      );
       const bLogs = periodLogs.filter((l) => {
         const dt = new Date(l.date || l.createdAt);
         return dt >= bStart && dt <= bEnd;

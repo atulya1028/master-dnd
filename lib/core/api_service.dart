@@ -1,11 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform, SocketException;
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+
+class SessionExpiredException implements Exception {
+  const SessionExpiredException();
+
+  @override
+  String toString() => 'Session expired. Please sign in again.';
+}
 
 class ApiService {
   ApiService._() {
@@ -42,19 +50,19 @@ class ApiService {
     try {
       if (Platform.isAndroid) {
         return [
-          _azureUrl,                       // Live Azure Cloud Backend
-          'http://$_currentLanHost/api',   // Physical Android phone over Wi-Fi
-          'http://10.0.2.2:5001/api',       // Android Emulator host loopback
-          'http://127.0.0.1:5001/api',      // adb reverse tcp:5001 tcp:5001
+          _azureUrl, // Live Azure Cloud Backend
+          'http://$_currentLanHost/api', // Physical Android phone over Wi-Fi
+          'http://10.0.2.2:5001/api', // Android Emulator host loopback
+          'http://127.0.0.1:5001/api', // adb reverse tcp:5001 tcp:5001
           'http://localhost:5001/api',
           'http://$_fallbackLanHost/api',
         ];
       }
       if (Platform.isIOS) {
         return [
-          _azureUrl,                       // Live Azure Cloud Backend
-          'http://$_currentLanHost/api',   // Physical iPhone over Wi-Fi
-          'http://localhost:5001/api',      // iOS Simulator
+          _azureUrl, // Live Azure Cloud Backend
+          'http://$_currentLanHost/api', // Physical iPhone over Wi-Fi
+          'http://localhost:5001/api', // iOS Simulator
           'http://127.0.0.1:5001/api',
           'http://$_fallbackLanHost/api',
         ];
@@ -82,6 +90,14 @@ class ApiService {
   }
 
   Future<String> resolveBaseUrl() async {
+    const configuredUrl = String.fromEnvironment('API_URL');
+
+    if (configuredUrl.isNotEmpty) {
+      _verifiedBaseUrl = configuredUrl;
+      baseUrl = configuredUrl;
+      return configuredUrl;
+    }
+
     if (_verifiedBaseUrl != null) return _verifiedBaseUrl!;
 
     final prefs = await SharedPreferences.getInstance();
@@ -91,7 +107,9 @@ class ApiService {
     if (cached != null && cached.isNotEmpty) {
       try {
         final probeUri = Uri.parse(cached.replaceAll('/api', '/api/health'));
-        final res = await http.get(probeUri).timeout(const Duration(milliseconds: 1000));
+        final res = await http
+            .get(probeUri)
+            .timeout(const Duration(milliseconds: 1000));
         if (res.statusCode == 200) {
           _verifiedBaseUrl = cached;
           baseUrl = cached;
@@ -111,7 +129,9 @@ class ApiService {
     final probeFutures = candidates.map((candidate) async {
       try {
         final probeUri = Uri.parse(candidate.replaceAll('/api', '/api/health'));
-        final res = await http.get(probeUri).timeout(const Duration(milliseconds: 1200));
+        final res = await http
+            .get(probeUri)
+            .timeout(const Duration(milliseconds: 1200));
         if (res.statusCode == 200) {
           return candidate;
         }
@@ -159,10 +179,10 @@ class ApiService {
   }
 
   Map<String, String> _headers([String? token]) => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (token != null) 'Authorization': 'Bearer $token',
+  };
 
   String _formatNetworkError(dynamic e) {
     if (e is TimeoutException) {
@@ -187,7 +207,7 @@ class ApiService {
       }
       return {'data': decoded};
     } catch (e) {
-      debugPrint('[ApiService] JSON decode warning: $e for status $statusCode. Body snippet: ${body.length > 200 ? body.substring(0, 200) : body}');
+      debugPrint('[ApiService] Invalid JSON for HTTP $statusCode');
       return {};
     }
   }
@@ -201,12 +221,16 @@ class ApiService {
     final activeBase = await resolveBaseUrl();
     final uri = Uri.parse('$activeBase/auth/send-otp');
     try {
-      debugPrint('[ApiService.sendOtp] POST $uri for $email');
+      debugPrint('[ApiService.sendOtp] Request started');
       final res = await http
           .post(
             uri,
             headers: _headers(),
-            body: jsonEncode({'email': email, 'identifier': email, 'phone': email}),
+            body: jsonEncode({
+              'email': email,
+              'identifier': email,
+              'phone': email,
+            }),
           )
           .timeout(_requestTimeout);
 
@@ -216,13 +240,14 @@ class ApiService {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         return data;
       }
-      final msg = data['message']?.toString() ??
+      final msg =
+          data['message']?.toString() ??
           data['error']?.toString() ??
           'Failed to send OTP (Status: ${res.statusCode})';
       throw Exception(msg);
-    } catch (e, stack) {
+    } catch (e) {
       _verifiedBaseUrl = null; // Re-probe on connection failure
-      debugPrint('[ApiService.sendOtp] Error: $e\n$stack');
+      debugPrint('[ApiService.sendOtp] Request failed: ${e.runtimeType}');
       throw Exception(_formatNetworkError(e));
     }
   }
@@ -232,12 +257,17 @@ class ApiService {
     final activeBase = await resolveBaseUrl();
     final uri = Uri.parse('$activeBase/auth/verify-otp');
     try {
-      debugPrint('[ApiService.verifyOtp] POST $uri for $email');
+      debugPrint('[ApiService.verifyOtp] Request started');
       final res = await http
           .post(
             uri,
             headers: _headers(),
-            body: jsonEncode({'email': email, 'identifier': email, 'phone': email, 'otp': otp}),
+            body: jsonEncode({
+              'email': email,
+              'identifier': email,
+              'phone': email,
+              'otp': otp,
+            }),
           )
           .timeout(_requestTimeout);
 
@@ -251,13 +281,14 @@ class ApiService {
         }
         return data;
       }
-      final msg = data['message']?.toString() ??
+      final msg =
+          data['message']?.toString() ??
           data['error']?.toString() ??
           'Failed to verify OTP code (Status: ${res.statusCode})';
       throw Exception(msg);
-    } catch (e, stack) {
+    } catch (e) {
       _verifiedBaseUrl = null;
-      debugPrint('[ApiService.verifyOtp] Error: $e\n$stack');
+      debugPrint('[ApiService.verifyOtp] Request failed: ${e.runtimeType}');
       throw Exception(_formatNetworkError(e));
     }
   }
@@ -268,23 +299,37 @@ class ApiService {
 
   Future<UserModel> getProfile() async {
     final token = await getToken();
-    if (token == null) throw Exception('No session token');
+
+    if (token == null || token.isEmpty) {
+      throw const SessionExpiredException();
+    }
 
     final activeBase = await resolveBaseUrl();
     final uri = Uri.parse('$activeBase/user/profile');
+
     try {
       final res = await http
           .get(uri, headers: _headers(token))
           .timeout(_requestTimeout);
 
+      if (res.statusCode == 401) {
+        throw const SessionExpiredException();
+      }
+
       final data = _safeDecodeJson(res.body, res.statusCode);
+
       if (res.statusCode == 200 && data['user'] != null) {
         return UserModel.fromJson(data['user'] as Map<String, dynamic>);
       }
-      throw Exception(data['message'] ?? 'Failed to fetch user profile (Status: ${res.statusCode})');
-    } catch (e, stack) {
+
+      throw Exception('Profile verification failed (HTTP ${res.statusCode})');
+    } on SessionExpiredException {
+      rethrow;
+    } catch (e) {
       _verifiedBaseUrl = null;
-      debugPrint('[ApiService.getProfile] Error: $e\n$stack');
+
+      debugPrint('[ApiService.getProfile] Request failed: ${e.runtimeType}');
+
       throw Exception(_formatNetworkError(e));
     }
   }
@@ -314,11 +359,7 @@ class ApiService {
 
     try {
       final res = await http
-          .put(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(body),
-          )
+          .put(uri, headers: _headers(token), body: jsonEncode(body))
           .timeout(_requestTimeout);
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -348,10 +389,18 @@ class ApiService {
     final activeBase = await resolveBaseUrl();
     final uri = Uri.parse('$activeBase/user/preferences');
     final Map<String, dynamic> body = {};
-    if (addDurationMinutes != null) body['addDurationMinutes'] = addDurationMinutes;
-    if (removeDurationMinutes != null) body['removeDurationMinutes'] = removeDurationMinutes;
-    if (addContactCategory != null) body['addContactCategory'] = addContactCategory;
-    if (addWhitelistOption != null) body['addWhitelistOption'] = addWhitelistOption;
+    if (addDurationMinutes != null) {
+      body['addDurationMinutes'] = addDurationMinutes;
+    }
+    if (removeDurationMinutes != null) {
+      body['removeDurationMinutes'] = removeDurationMinutes;
+    }
+    if (addContactCategory != null) {
+      body['addContactCategory'] = addContactCategory;
+    }
+    if (addWhitelistOption != null) {
+      body['addWhitelistOption'] = addWhitelistOption;
+    }
     if (notificationPreferences != null) {
       body['notificationPreferences'] = notificationPreferences;
     }
@@ -367,11 +416,7 @@ class ApiService {
 
     try {
       final res = await http
-          .put(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(body),
-          )
+          .put(uri, headers: _headers(token), body: jsonEncode(body))
           .timeout(_requestTimeout);
 
       final data = _safeDecodeJson(res.body, res.statusCode);
@@ -391,11 +436,15 @@ class ApiService {
     try {
       final activeBase = await resolveBaseUrl();
       final uri = Uri.parse('$activeBase/user/contacts');
-      final res = await http.get(uri, headers: _headers(token)).timeout(_requestTimeout);
+      final res = await http
+          .get(uri, headers: _headers(token))
+          .timeout(_requestTimeout);
       if (res.statusCode == 200) {
         final data = _safeDecodeJson(res.body, res.statusCode);
         final list = data['contacts'] as List<dynamic>? ?? [];
-        return list.map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>)).toList();
+        return list
+            .map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (e) {
       debugPrint('[ApiService.getContacts] Error: $e');
@@ -429,7 +478,9 @@ class ApiService {
     final data = _safeDecodeJson(res.body, res.statusCode);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final list = data['contacts'] as List<dynamic>? ?? [];
-      return list.map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception(data['message'] ?? 'Failed to add contact');
   }
@@ -440,11 +491,15 @@ class ApiService {
 
     final activeBase = await resolveBaseUrl();
     final uri = Uri.parse('$activeBase/user/contacts/$contactId');
-    final res = await http.delete(uri, headers: _headers(token)).timeout(_requestTimeout);
+    final res = await http
+        .delete(uri, headers: _headers(token))
+        .timeout(_requestTimeout);
     final data = _safeDecodeJson(res.body, res.statusCode);
     if (res.statusCode == 200) {
       final list = data['contacts'] as List<dynamic>? ?? [];
-      return list.map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => LetThroughContact.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception(data['message'] ?? 'Failed to remove contact');
   }
@@ -453,89 +508,105 @@ class ApiService {
   // DND PROFILES & CONTROL
   // -------------------------------------------------------------
 
-  Future<List<DndProfile>> getProfiles() async {
+  Future<String> _requireDndToken() async {
     final token = await getToken();
-    if (token == null) return sampleProfiles;
 
-    try {
-      final activeBase = await resolveBaseUrl();
-      final uri = Uri.parse('$activeBase/dnd/profiles');
-      final res = await http
-          .get(uri, headers: _headers(token))
-          .timeout(_requestTimeout);
-
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final list = data['profiles'] as List<dynamic>? ?? [];
-        return list.map((e) => DndProfile.fromJson(e as Map<String, dynamic>)).toList();
-      }
-    } catch (e) {
-      debugPrint('[ApiService.getProfiles] Error: $e');
+    if (token == null || token.isEmpty) {
+      throw const SessionExpiredException();
     }
-    return sampleProfiles;
+
+    return token;
+  }
+
+  void _checkDndResponse(http.Response response) {
+    if (response.statusCode == 401) {
+      throw const SessionExpiredException();
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception('DND request failed (HTTP ${response.statusCode})');
+    }
+  }
+
+  Future<List<DndProfile>> getProfiles() async {
+    final token = await _requireDndToken();
+    final activeBase = await resolveBaseUrl();
+
+    final response = await http
+        .get(Uri.parse('$activeBase/dnd/profiles'), headers: _headers(token))
+        .timeout(_requestTimeout);
+
+    _checkDndResponse(response);
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    final profiles = data['profiles'];
+
+    if (profiles is! List) {
+      throw const FormatException('Invalid profile response');
+    }
+
+    return profiles
+        .map((item) => DndProfile.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   Future<DndProfile?> createDndProfile(DndProfile profile) async {
-    final token = await getToken();
-    if (token == null) return null;
+    final token = await _requireDndToken();
+    final activeBase = await resolveBaseUrl();
 
-    try {
-      final activeBase = await resolveBaseUrl();
-      final uri = Uri.parse('$activeBase/dnd/profiles');
-      final res = await http
-          .post(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(profile.toJson()),
-          )
-          .timeout(_requestTimeout);
+    final response = await http
+        .post(
+          Uri.parse('$activeBase/dnd/profiles'),
+          headers: _headers(token),
+          body: jsonEncode(profile.toJson()),
+        )
+        .timeout(_requestTimeout);
 
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        if (data['profile'] != null) {
-          return DndProfile.fromJson(data['profile'] as Map<String, dynamic>);
-        }
-      }
-    } catch (e) {
-      debugPrint('[ApiService.createDndProfile] Error: $e');
+    _checkDndResponse(response);
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (data['profile'] is! Map<String, dynamic>) {
+      throw const FormatException('Profile creation could not be confirmed');
     }
-    return null;
+
+    return DndProfile.fromJson(data['profile'] as Map<String, dynamic>);
   }
 
   Future<void> updateDndProfile(DndProfile profile) async {
-    final token = await getToken();
-    if (token == null) return;
+    final token = await _requireDndToken();
+    final activeBase = await resolveBaseUrl();
 
-    try {
-      final activeBase = await resolveBaseUrl();
-      final uri = Uri.parse('$activeBase/dnd/profiles/${profile.id}');
-      await http
-          .put(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(profile.toJson()),
-          )
-          .timeout(_requestTimeout);
-    } catch (e) {
-      debugPrint('[ApiService.updateDndProfile] Error: $e');
-    }
+    final response = await http
+        .put(
+          Uri.parse(
+            '$activeBase/dnd/profiles/${Uri.encodeComponent(profile.id)}',
+          ),
+          headers: _headers(token),
+          body: jsonEncode(profile.toJson()),
+        )
+        .timeout(_requestTimeout);
+
+    _checkDndResponse(response);
   }
 
   Future<bool> deleteDndProfile(String profileId) async {
-    final token = await getToken();
-    if (token == null) return false;
+    final token = await _requireDndToken();
+    final activeBase = await resolveBaseUrl();
 
-    try {
-      final activeBase = await resolveBaseUrl();
-      final uri = Uri.parse('$activeBase/dnd/profiles/$profileId');
-      final res = await http
-          .delete(uri, headers: _headers(token))
-          .timeout(_requestTimeout);
-      return res.statusCode == 200;
-    } catch (e) {
-      debugPrint('[ApiService.deleteDndProfile] Error: $e');
-      return false;
-    }
+    final response = await http
+        .delete(
+          Uri.parse(
+            '$activeBase/dnd/profiles/${Uri.encodeComponent(profileId)}',
+          ),
+          headers: _headers(token),
+        )
+        .timeout(_requestTimeout);
+
+    _checkDndResponse(response);
+
+    return true;
   }
 
   Future<Map<String, dynamic>> toggleMasterDnd({
@@ -554,14 +625,12 @@ class ApiService {
       if (enabled != null) body['enabled'] = enabled;
       if (durationMinutes != null) body['durationMinutes'] = durationMinutes;
       if (endTime != null) body['endTime'] = endTime.toIso8601String();
-      if (profileName != null && profileName.isNotEmpty) body['profileName'] = profileName;
+      if (profileName != null && profileName.isNotEmpty) {
+        body['profileName'] = profileName;
+      }
 
       final res = await http
-          .post(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(body),
-          )
+          .post(uri, headers: _headers(token), body: jsonEncode(body))
           .timeout(_requestTimeout);
 
       if (res.statusCode == 200) {
@@ -591,7 +660,9 @@ class ApiService {
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final list = data['rules'] as List<dynamic>? ?? [];
-        return list.map((e) => DndRule.fromJson(e as Map<String, dynamic>)).toList();
+        return list
+            .map((e) => DndRule.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (e) {
       debugPrint('[ApiService.getRules] Error: $e');
@@ -607,11 +678,7 @@ class ApiService {
       final activeBase = await resolveBaseUrl();
       final uri = Uri.parse('$activeBase/dnd/rules');
       final res = await http
-          .post(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(rule.toJson()),
-          )
+          .post(uri, headers: _headers(token), body: jsonEncode(rule.toJson()))
           .timeout(_requestTimeout);
 
       if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -648,15 +715,13 @@ class ApiService {
       if (subtitle != null) body['subtitle'] = subtitle;
       if (triggerType != null) body['triggerType'] = triggerType;
       if (days != null) body['days'] = days;
-      if (targetProfileName != null) body['targetProfileName'] = targetProfileName;
+      if (targetProfileName != null) {
+        body['targetProfileName'] = targetProfileName;
+      }
       if (customCondition != null) body['customCondition'] = customCondition;
 
       final res = await http
-          .put(
-            uri,
-            headers: _headers(token),
-            body: jsonEncode(body),
-          )
+          .put(uri, headers: _headers(token), body: jsonEncode(body))
           .timeout(_requestTimeout);
       return res.statusCode == 200;
     } catch (e) {
@@ -693,11 +758,15 @@ class ApiService {
     try {
       final activeBase = await resolveBaseUrl();
       final uri = Uri.parse('$activeBase/dnd/logs');
-      final res = await http.get(uri, headers: _headers(token)).timeout(_requestTimeout);
+      final res = await http
+          .get(uri, headers: _headers(token))
+          .timeout(_requestTimeout);
       if (res.statusCode == 200) {
         final data = _safeDecodeJson(res.body, res.statusCode);
         final list = data['logs'] as List<dynamic>? ?? [];
-        return list.map((e) => DndActivityLog.fromJson(e as Map<String, dynamic>)).toList();
+        return list
+            .map((e) => DndActivityLog.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (e) {
       debugPrint('[ApiService.getActivityLogs] Error: $e');
@@ -759,7 +828,9 @@ class ApiService {
     try {
       final activeBase = await resolveBaseUrl();
       final uri = Uri.parse('$activeBase/dnd/logs/$logId');
-      final res = await http.delete(uri, headers: _headers(token)).timeout(_requestTimeout);
+      final res = await http
+          .delete(uri, headers: _headers(token))
+          .timeout(_requestTimeout);
       return res.statusCode == 200;
     } catch (e) {
       debugPrint('[ApiService.deleteActivityLog] Error: $e');
@@ -819,7 +890,9 @@ class ApiService {
     try {
       final activeBase = await resolveBaseUrl();
       final uri = Uri.parse('$activeBase/dnd/stability-report?range=$range');
-      final res = await http.get(uri, headers: _headers(token)).timeout(_requestTimeout);
+      final res = await http
+          .get(uri, headers: _headers(token))
+          .timeout(_requestTimeout);
 
       if (res.statusCode == 200) {
         final data = _safeDecodeJson(res.body, res.statusCode);

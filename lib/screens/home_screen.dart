@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,7 +29,8 @@ class HomeScreen extends StatefulWidget {
 
   final bool dndOn;
   final ValueChanged<bool> onToggle;
-  final void Function(bool enabled, int durationMinutes, DateTime? endTime)? onToggleWithSession;
+  final void Function(bool enabled, int durationMinutes, DateTime? endTime)?
+  onToggleWithSession;
   final VoidCallback? onOpenStabilityReport;
 
   @override
@@ -70,7 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (raw != null && mounted) {
         setState(() {
           _localFallbackContacts = raw
-              .map((item) => LetThroughContact.fromJson(jsonDecode(item) as Map<String, dynamic>))
+              .map(
+                (item) => LetThroughContact.fromJson(
+                  jsonDecode(item) as Map<String, dynamic>,
+                ),
+              )
               .toList();
         });
       }
@@ -80,7 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _saveFallbackContacts() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final list = _localFallbackContacts.map((c) => jsonEncode(c.toJson())).toList();
+      final list = _localFallbackContacts
+          .map((c) => jsonEncode(c.toJson()))
+          .toList();
       await prefs.setStringList(_allowedContactsKey, list);
     } catch (_) {}
   }
@@ -96,7 +104,13 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentPlannedMinutes(List<int> durations) {
     if (_useCustomEndTime) {
       final now = DateTime.now();
-      var targetDt = DateTime(now.year, now.month, now.day, _customEndTime.hour, _customEndTime.minute);
+      var targetDt = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _customEndTime.hour,
+        _customEndTime.minute,
+      );
       if (targetDt.isBefore(now)) {
         targetDt = targetDt.add(const Duration(days: 1));
       }
@@ -111,13 +125,21 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _currentEndDateTime(List<int> durations) {
     if (_useCustomEndTime) {
       final now = DateTime.now();
-      var targetDt = DateTime(now.year, now.month, now.day, _customEndTime.hour, _customEndTime.minute);
+      var targetDt = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _customEndTime.hour,
+        _customEndTime.minute,
+      );
       if (targetDt.isBefore(now)) {
         targetDt = targetDt.add(const Duration(days: 1));
       }
       return targetDt;
     }
-    return DateTime.now().add(Duration(minutes: _currentPlannedMinutes(durations)));
+    return DateTime.now().add(
+      Duration(minutes: _currentPlannedMinutes(durations)),
+    );
   }
 
   void _triggerToggle(bool targetOn, List<int> durations) {
@@ -160,14 +182,22 @@ class _HomeScreenState extends State<HomeScreen> {
               final mins = int.tryParse(minsCtrl.text.trim());
               if (mins == null || mins < 1 || mins > 1440) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter minutes between 1 and 1440')),
+                  const SnackBar(
+                    content: Text('Enter minutes between 1 and 1440'),
+                  ),
                 );
                 return;
               }
-              context.read<AuthBloc>().add(AuthAddCustomDurationRequested(mins));
+              context.read<AuthBloc>().add(
+                AuthAddCustomDurationRequested(mins),
+              );
               Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Saved ${_formatDurationLabel(mins)} preset to database')),
+                SnackBar(
+                  content: Text(
+                    'Saved ${_formatDurationLabel(mins)} preset to database',
+                  ),
+                ),
               );
             },
             child: const Text('Save'),
@@ -187,7 +217,13 @@ class _HomeScreenState extends State<HomeScreen> {
     bool useCustomCat = false;
     final tags = List<String>.from(
       user?.customContactCategories ??
-          const ['VIP Contact', 'Family', 'Doctor / Emergency', 'Repeat Caller', 'Work Priority'],
+          const [
+            'VIP Contact',
+            'Family',
+            'Doctor / Emergency',
+            'Repeat Caller',
+            'Work Priority',
+          ],
     );
 
     await showModalBottomSheet<void>(
@@ -218,7 +254,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icon(Icons.person_add_alt_1, color: c.accent, size: 26),
                         const SizedBox(width: Space.s12),
                         Expanded(
-                          child: Text('Add Allowed Contact', style: ctx.text.titleLarge),
+                          child: Text(
+                            'Add Allowed Contact',
+                            style: ctx.text.titleLarge,
+                          ),
                         ),
                       ],
                     ),
@@ -227,7 +266,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: Space.s8),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: nameCtrl,
                           autofocus: true,
@@ -244,7 +286,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: Space.s8),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: phoneCtrl,
                           keyboardType: TextInputType.phone,
@@ -278,7 +323,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ChoiceChip(
                             label: const Text('+ Custom'),
                             selected: useCustomCat,
-                            onSelected: (_) => setModalState(() => useCustomCat = true),
+                            onSelected: (_) =>
+                                setModalState(() => useCustomCat = true),
                           ),
                         ],
                       ),
@@ -287,12 +333,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: Space.s12),
                       DndCard(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s16,
+                            vertical: 4,
+                          ),
                           child: TextField(
                             controller: customCatCtrl,
                             style: ctx.text.titleMedium,
                             decoration: const InputDecoration(
-                              hintText: 'Type custom category (saved to database)',
+                              hintText:
+                                  'Type custom category (saved to database)',
                               border: InputBorder.none,
                             ),
                           ),
@@ -300,53 +350,64 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                     const SizedBox(height: Space.s24),
-                    AppButton('Save Allowed Contact', onPressed: () async {
-                      final name = nameCtrl.text.trim();
-                      if (name.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter contact name')),
-                        );
-                        return;
-                      }
+                    AppButton(
+                      'Save Allowed Contact',
+                      onPressed: () async {
+                        final name = nameCtrl.text.trim();
+                        if (name.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter contact name'),
+                            ),
+                          );
+                          return;
+                        }
 
-                      final phone = phoneCtrl.text.trim();
-                      final customTag = customCatCtrl.text.trim();
-                      final tag = (useCustomCat && customTag.isNotEmpty)
-                          ? customTag
-                          : tags[selectedTagIndex];
+                        final phone = phoneCtrl.text.trim();
+                        final customTag = customCatCtrl.text.trim();
+                        final tag = (useCustomCat && customTag.isNotEmpty)
+                            ? customTag
+                            : tags[selectedTagIndex];
 
-                      if (user != null) {
-                        context.read<AuthBloc>().add(
-                              AuthAddContactRequested(
-                                name: name,
-                                phone: phone,
-                                relationship: tag,
-                              ),
-                            );
-                      } else {
-                        final detail = phone.isNotEmpty ? '$tag • $phone' : tag;
-                        final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
-                        setState(() {
-                          _localFallbackContacts.add(
-                            LetThroughContact(
-                              initial: initial,
+                        if (user != null) {
+                          context.read<AuthBloc>().add(
+                            AuthAddContactRequested(
                               name: name,
-                              detail: detail,
                               phone: phone,
                               relationship: tag,
                             ),
                           );
-                        });
-                        await _saveFallbackContacts();
-                      }
+                        } else {
+                          final detail = phone.isNotEmpty
+                              ? '$tag • $phone'
+                              : tag;
+                          final initial = name.isNotEmpty
+                              ? name[0].toUpperCase()
+                              : 'U';
+                          setState(() {
+                            _localFallbackContacts.add(
+                              LetThroughContact(
+                                initial: initial,
+                                name: name,
+                                detail: detail,
+                                phone: phone,
+                                relationship: tag,
+                              ),
+                            );
+                          });
+                          await _saveFallbackContacts();
+                        }
 
-                      if (modalCtx.mounted) Navigator.of(modalCtx).pop();
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('$name saved to allowed contacts')),
-                        );
-                      }
-                    }),
+                        if (modalCtx.mounted) Navigator.of(modalCtx).pop();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('$name saved to allowed contacts'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -357,7 +418,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _removeContact(int index, List<LetThroughContact> contacts, bool isAuthenticated) async {
+  Future<void> _removeContact(
+    int index,
+    List<LetThroughContact> contacts,
+    bool isAuthenticated,
+  ) async {
     final contact = contacts[index];
     if (isAuthenticated && contact.id.isNotEmpty) {
       context.read<AuthBloc>().add(AuthDeleteContactRequested(contact.id));
@@ -369,7 +434,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${contact.name} removed from allowed contacts')),
+        SnackBar(
+          content: Text('${contact.name} removed from allowed contacts'),
+        ),
       );
     }
   }
@@ -383,7 +450,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _calculateRemainingTime(TimeOfDay target) {
     final now = DateTime.now();
-    var targetDt = DateTime(now.year, now.month, now.day, target.hour, target.minute);
+    var targetDt = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      target.hour,
+      target.minute,
+    );
     if (targetDt.isBefore(now)) {
       targetDt = targetDt.add(const Duration(days: 1));
     }
@@ -416,8 +489,16 @@ class _HomeScreenState extends State<HomeScreen> {
       final user = context.read<AuthBloc>().currentUser;
       if (user != null) {
         final now = DateTime.now();
-        var targetDt = DateTime(now.year, now.month, now.day, picked.hour, picked.minute);
-        if (targetDt.isBefore(now)) targetDt = targetDt.add(const Duration(days: 1));
+        var targetDt = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          picked.hour,
+          picked.minute,
+        );
+        if (targetDt.isBefore(now)) {
+          targetDt = targetDt.add(const Duration(days: 1));
+        }
         ApiService.instance.updatePreferences(activeSessionEndTime: targetDt);
       }
       ScaffoldMessenger.of(context).showSnackBar(
@@ -452,7 +533,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(DndIcons.warning, color: c.warning, size: 28),
                     const SizedBox(width: Space.s12),
                     Expanded(
-                      child: Text('Battery Optimisation Guide', style: ctx.text.titleLarge),
+                      child: Text(
+                        'Battery Optimisation Guide',
+                        style: ctx.text.titleLarge,
+                      ),
                     ),
                   ],
                 ),
@@ -462,12 +546,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: ctx.text.bodyMedium,
                 ),
                 const SizedBox(height: Space.s12),
-                _guideStep(ctx, '1', 'Open Android Settings > Apps > Master DND.'),
+                _guideStep(
+                  ctx,
+                  '1',
+                  'Open Android Settings > Apps > Master DND.',
+                ),
                 _guideStep(ctx, '2', 'Tap "App Battery Usage" or "Battery".'),
-                _guideStep(ctx, '3', 'Select "Unrestricted" (Do not optimise).'),
-                _guideStep(ctx, '4', 'Ensure "Do Not Disturb access" is granted in Special Access.'),
+                _guideStep(
+                  ctx,
+                  '3',
+                  'Select "Unrestricted" (Do not optimise).',
+                ),
+                _guideStep(
+                  ctx,
+                  '4',
+                  'Ensure "Do Not Disturb access" is granted in Special Access.',
+                ),
                 const SizedBox(height: Space.s24),
-                AppButton('Understood', onPressed: () => Navigator.of(ctx).pop()),
+                AppButton(
+                  'Understood',
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
               ],
             ),
           ),
@@ -498,7 +597,14 @@ class _HomeScreenState extends State<HomeScreen> {
           CircleAvatar(
             radius: 10,
             backgroundColor: c.accentTint,
-            child: Text(num, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.accent)),
+            child: Text(
+              num,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: c.accent,
+              ),
+            ),
           ),
           const SizedBox(width: Space.s12),
           Expanded(child: Text(text, style: ctx.text.bodySmall)),
@@ -515,17 +621,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final dndState = context.watch<DndBloc>().state;
     final profiles = switch (dndState) {
       DndLoaded(:final profiles) => profiles,
-      _ => sampleProfiles,
+      _ => <DndProfile>[],
     };
-    final activeProfile = profiles.where((p) => p.active).firstOrNull ??
-        (profiles.isNotEmpty ? profiles.first : sampleProfiles.first);
+    final activeProfile =
+        profiles.where((p) => p.active).firstOrNull ?? profiles.firstOrNull;
     final activeProfileName = user?.activeProfileName.isNotEmpty == true
         ? user!.activeProfileName
-        : activeProfile.name;
+        : (activeProfile?.name ?? 'Do Not Disturb');
 
     final durations = user?.customDurations ?? const [30, 60];
     final safeIndex = _selectedChipIndex.clamp(0, durations.length - 1);
-    final allowedContacts = user != null ? user.emergencyContacts : _localFallbackContacts;
+    final allowedContacts = user != null
+        ? user.emergencyContacts
+        : _localFallbackContacts;
 
     final customTimeLabel = 'Until ${_formatTimeOfDay(_customEndTime)}';
     final customRemaining = _calculateRemainingTime(_customEndTime);
@@ -539,7 +647,12 @@ class _HomeScreenState extends State<HomeScreen> {
         : 'Quiet for ${_formatDurationLabel(durations[safeIndex], verbose: true)} (active)';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.s24, Space.s16, Space.s24, Space.s24),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s24,
+        Space.s16,
+        Space.s24,
+        Space.s24,
+      ),
       children: [
         _Header(
           dndOn: dndOn,
@@ -567,9 +680,22 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: Space.s24),
         if (dndOn)
-          ..._onContent(context, activeProfileName, durations, allowedContacts, user != null)
+          ..._onContent(
+            context,
+            activeProfileName,
+            durations,
+            allowedContacts,
+            user != null,
+          )
         else
-          ..._offContent(context, customTimeLabel, durations, safeIndex, activeProfile, allowedContacts),
+          ..._offContent(
+            context,
+            customTimeLabel,
+            durations,
+            safeIndex,
+            activeProfile,
+            allowedContacts,
+          ),
       ],
     );
   }
@@ -579,7 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String customTimeLabel,
     List<int> durations,
     int safeIndex,
-    DndProfile nextProfile,
+    DndProfile? nextProfile,
     List<LetThroughContact> allowedContacts,
   ) {
     final c = context.dnd;
@@ -613,7 +739,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: Space.s8),
               ActionChip(
-                avatar: Icon(Icons.access_time_rounded, size: 16, color: c.accent),
+                avatar: Icon(
+                  Icons.access_time_rounded,
+                  size: 16,
+                  color: c.accent,
+                ),
                 label: Text(
                   'Set time',
                   style: context.text.bodySmall!.copyWith(
@@ -655,24 +785,35 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: Space.s24),
       const OverlineText('Active / Next Profile'),
       const SizedBox(height: Space.s8),
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ProfileEditorScreen(profile: nextProfile),
+      if (nextProfile != null)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ProfileEditorScreen(profile: nextProfile),
+              ),
+            );
+          },
+          child: DndCard(
+            child: SettingRow(
+              icon: nextProfile.icon,
+              title: nextProfile.name,
+              subtitle: nextProfile.meta.isNotEmpty
+                  ? nextProfile.meta
+                  : 'Configured profile',
+              value: nextProfile.active ? 'Armed' : 'Ready',
             ),
-          );
-        },
-        child: DndCard(
-          child: SettingRow(
-            icon: nextProfile.icon,
-            title: nextProfile.name,
-            subtitle: nextProfile.meta.isNotEmpty ? nextProfile.meta : 'Configured profile',
-            value: nextProfile.active ? 'Armed' : 'Ready',
+          ),
+        )
+      else
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: Space.s16),
+          child: Text(
+            'No profile available. Open Profiles to load or create one.',
+            textAlign: TextAlign.center,
           ),
         ),
-      ),
       const SizedBox(height: Space.s16),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -680,7 +821,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const Expanded(child: OverlineText('Allowed VIP Contacts')),
           TextButton.icon(
             icon: Icon(Icons.add, size: 16, color: c.accent),
-            label: Text('Add', style: context.text.labelLarge?.copyWith(color: c.accent)),
+            label: Text(
+              'Add',
+              style: context.text.labelLarge?.copyWith(color: c.accent),
+            ),
             onPressed: () => _showAddContactDialog(context),
           ),
         ],
@@ -700,16 +844,26 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  Widget _contactItem(BuildContext context, LetThroughContact item, VoidCallback onRemove) {
+  Widget _contactItem(
+    BuildContext context,
+    LetThroughContact item,
+    VoidCallback onRemove,
+  ) {
     final c = context.dnd;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s16,
+        vertical: Space.s8,
+      ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 18,
             backgroundColor: c.accentTint,
-            child: Text(item.initial, style: context.text.labelLarge!.copyWith(color: c.accent)),
+            child: Text(
+              item.initial,
+              style: context.text.labelLarge!.copyWith(color: c.accent),
+            ),
           ),
           const SizedBox(width: Space.s12),
           Expanded(
@@ -742,47 +896,57 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final c = context.dnd;
     Widget tile(String value, String label, {VoidCallback? onTap}) => Expanded(
-          child: GestureDetector(
-            onTap: onTap,
-            child: DndCard(
-              child: Padding(
-                padding: const EdgeInsets.all(Space.s16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(value, style: context.text.titleLarge),
-                  Text(label, style: context.text.bodySmall),
-                ]),
-              ),
+      child: GestureDetector(
+        onTap: onTap,
+        child: DndCard(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: context.text.titleLarge),
+                Text(label, style: context.text.bodySmall),
+              ],
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     return [
-      Row(children: [
-        tile(
-          '$_silencedTonight',
-          'Silenced today (tap to log)',
-          onTap: () async {
-            final saved = await showLogSessionSheet(context, initialProfileName: activeProfileName);
-            if (saved) _refreshTonightStats();
-          },
-        ),
-        const SizedBox(width: Space.s12),
-        tile(
-          '${allowedContacts.length}',
-          'Let through',
-          onTap: () {
-            if (widget.onOpenStabilityReport != null) {
-              widget.onOpenStabilityReport!();
-            } else {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const Scaffold(body: SafeArea(child: StabilityReportScreen())),
-                ),
+      Row(
+        children: [
+          tile(
+            '$_silencedTonight',
+            'Silenced today (tap to log)',
+            onTap: () async {
+              final saved = await showLogSessionSheet(
+                context,
+                initialProfileName: activeProfileName,
               );
-            }
-          },
-        ),
-      ]),
+              if (saved) _refreshTonightStats();
+            },
+          ),
+          const SizedBox(width: Space.s12),
+          tile(
+            '${allowedContacts.length}',
+            'Let through',
+            onTap: () {
+              if (widget.onOpenStabilityReport != null) {
+                widget.onOpenStabilityReport!();
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const Scaffold(
+                      body: SafeArea(child: StabilityReportScreen()),
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
       const SizedBox(height: Space.s24),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -790,7 +954,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const Expanded(child: OverlineText('Let through by your rules')),
           TextButton.icon(
             icon: Icon(Icons.person_add_alt_1, size: 16, color: c.accent),
-            label: Text('Add VIP', style: context.text.labelLarge?.copyWith(color: c.accent)),
+            label: Text(
+              'Add VIP',
+              style: context.text.labelLarge?.copyWith(color: c.accent),
+            ),
             onPressed: () => _showAddContactDialog(context),
           ),
         ],
@@ -804,12 +971,17 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Icon(Icons.people_outline, size: 36, color: c.textSecondary),
                 const SizedBox(height: Space.s8),
-                Text('No allowed contacts yet', style: context.text.titleMedium),
+                Text(
+                  'No allowed contacts yet',
+                  style: context.text.titleMedium,
+                ),
                 const SizedBox(height: Space.s4),
                 Text(
                   'Add VIP contacts who can call or text through during Do Not Disturb.',
                   textAlign: TextAlign.center,
-                  style: context.text.bodySmall?.copyWith(color: c.textSecondary),
+                  style: context.text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: Space.s16),
                 AppButton(
@@ -822,56 +994,75 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         )
       else
-        DndGroup(children: [
-          for (var i = 0; i < allowedContacts.length; i++)
-            _contactItem(
-              context,
-              allowedContacts[i],
-              () => _removeContact(i, allowedContacts, isAuthenticated),
-            ),
-        ]),
+        DndGroup(
+          children: [
+            for (var i = 0; i < allowedContacts.length; i++)
+              _contactItem(
+                context,
+                allowedContacts[i],
+                () => _removeContact(i, allowedContacts, isAuthenticated),
+              ),
+          ],
+        ),
       const SizedBox(height: Space.s16),
-      Row(children: [
-        Expanded(
-          child: AppButton(
-            'Extend 1h',
-            type: AppButtonType.ghost,
-            onPressed: () {
-              final newHour = (_customEndTime.hour + 1) % 24;
-              setState(() {
-                _customEndTime = TimeOfDay(hour: newHour, minute: _customEndTime.minute);
-                _useCustomEndTime = true;
-              });
-              final now = DateTime.now();
-              var targetDt = DateTime(now.year, now.month, now.day, newHour, _customEndTime.minute);
-              if (targetDt.isBefore(now)) targetDt = targetDt.add(const Duration(days: 1));
-              if (isAuthenticated) {
-                ApiService.instance.updatePreferences(activeSessionEndTime: targetDt);
-              }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Quiet time extended by 1 hour (until ${_formatTimeOfDay(_customEndTime)})'),
-                ),
-              );
-            },
+      Row(
+        children: [
+          Expanded(
+            child: AppButton(
+              'Extend 1h',
+              type: AppButtonType.ghost,
+              onPressed: () {
+                final newHour = (_customEndTime.hour + 1) % 24;
+                setState(() {
+                  _customEndTime = TimeOfDay(
+                    hour: newHour,
+                    minute: _customEndTime.minute,
+                  );
+                  _useCustomEndTime = true;
+                });
+                final now = DateTime.now();
+                var targetDt = DateTime(
+                  now.year,
+                  now.month,
+                  now.day,
+                  newHour,
+                  _customEndTime.minute,
+                );
+                if (targetDt.isBefore(now)) {
+                  targetDt = targetDt.add(const Duration(days: 1));
+                }
+                if (isAuthenticated) {
+                  ApiService.instance.updatePreferences(
+                    activeSessionEndTime: targetDt,
+                  );
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Quiet time extended by 1 hour (until ${_formatTimeOfDay(_customEndTime)})',
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(width: Space.s8),
-        Expanded(
-          child: AppButton(
-            'Set Time',
-            type: AppButtonType.ghost,
-            onPressed: _pickCustomEndTime,
+          const SizedBox(width: Space.s8),
+          Expanded(
+            child: AppButton(
+              'Set Time',
+              type: AppButtonType.ghost,
+              onPressed: _pickCustomEndTime,
+            ),
           ),
-        ),
-        const SizedBox(width: Space.s8),
-        Expanded(
-          child: AppButton(
-            'End now',
-            onPressed: () => _triggerToggle(false, durations),
+          const SizedBox(width: Space.s8),
+          Expanded(
+            child: AppButton(
+              'End now',
+              onPressed: () => _triggerToggle(false, durations),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     ];
   }
 }
@@ -900,43 +1091,77 @@ class _Header extends StatelessWidget {
     final name = user?.displayName ?? 'User';
     final initial = user?.displayInitial ?? 'U';
 
-    return Row(children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(dndOn ? '$activeProfileName profile' : '$timeGreeting, $name', style: context.text.bodySmall),
-          Text('Master DND', style: context.text.titleLarge),
-        ]),
-      ),
-      IconButton(
-        tooltip: 'System Status & Diagnostics',
-        icon: Icon(Icons.health_and_safety_outlined, color: c.accent, size: 26),
-        onPressed: onDiagnosticsTap,
-      ),
-      const SizedBox(width: Space.s8),
-      if (dndOn)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s12, vertical: 6),
-          decoration: BoxDecoration(color: c.accentTint, borderRadius: BorderRadius.circular(Radii.pill)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: c.armed, shape: BoxShape.circle)),
-            const SizedBox(width: 6),
-            Text('Armed', style: context.text.bodySmall!.copyWith(color: c.textPrimary)),
-          ]),
-        )
-      else
-        GestureDetector(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const EditProfileScreen()),
-            );
-          },
-          child: CircleAvatar(
-            radius: 20,
-            backgroundColor: c.accentTint,
-            child: Text(initial, style: context.text.labelLarge!.copyWith(color: c.accent)),
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dndOn ? '$activeProfileName profile' : '$timeGreeting, $name',
+                style: context.text.bodySmall,
+              ),
+              Text('Master DND', style: context.text.titleLarge),
+            ],
           ),
         ),
-    ]);
+        IconButton(
+          tooltip: 'System Status & Diagnostics',
+          icon: Icon(
+            Icons.health_and_safety_outlined,
+            color: c.accent,
+            size: 26,
+          ),
+          onPressed: onDiagnosticsTap,
+        ),
+        const SizedBox(width: Space.s8),
+        if (dndOn)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s12,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: c.accentTint,
+              borderRadius: BorderRadius.circular(Radii.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: c.armed,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Armed',
+                  style: context.text.bodySmall!.copyWith(color: c.textPrimary),
+                ),
+              ],
+            ),
+          )
+        else
+          GestureDetector(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+              );
+            },
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: c.accentTint,
+              child: Text(
+                initial,
+                style: context.text.labelLarge!.copyWith(color: c.accent),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -995,7 +1220,8 @@ class _SystemDiagnosticsSheet extends StatefulWidget {
   const _SystemDiagnosticsSheet();
 
   @override
-  State<_SystemDiagnosticsSheet> createState() => _SystemDiagnosticsSheetState();
+  State<_SystemDiagnosticsSheet> createState() =>
+      _SystemDiagnosticsSheetState();
 }
 
 class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
@@ -1025,7 +1251,9 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
     final email = user?.email ?? '';
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in first to test OTP delivery to your email.')),
+        const SnackBar(
+          content: Text('Sign in first to test OTP delivery to your email.'),
+        ),
       );
       return;
     }
@@ -1037,7 +1265,9 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
         setState(() => _isSendingTestOtp = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['message']?.toString() ?? 'Real OTP sent to $email!'),
+            content: Text(
+              res['message']?.toString() ?? 'Real OTP sent to $email!',
+            ),
             backgroundColor: Colors.green.shade800,
           ),
         );
@@ -1074,7 +1304,12 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.s24, Space.s24, Space.s24, Space.s24),
+        padding: const EdgeInsets.fromLTRB(
+          Space.s24,
+          Space.s24,
+          Space.s24,
+          Space.s24,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1082,14 +1317,24 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.verified, color: isOnline ? c.armed : c.warning, size: 28),
+                  Icon(
+                    Icons.verified,
+                    color: isOnline ? c.armed : c.warning,
+                    size: 28,
+                  ),
                   const SizedBox(width: Space.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('System Status & Diagnostics', style: context.text.titleLarge),
-                        Text('Live feature verification check', style: context.text.bodySmall),
+                        Text(
+                          'System Status & Diagnostics',
+                          style: context.text.titleLarge,
+                        ),
+                        Text(
+                          'Live feature verification check',
+                          style: context.text.bodySmall,
+                        ),
                       ],
                     ),
                   ),
@@ -1113,7 +1358,9 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
                 title: 'Microsoft Azure Cloud Backend',
                 subtitle: isOnline
                     ? '$service • Healthy (${latency}ms) • Uptime ${uptime}s'
-                    : (_isChecking ? 'Checking backend...' : 'Backend offline or unreachable'),
+                    : (_isChecking
+                          ? 'Checking backend...'
+                          : 'Backend offline or unreachable'),
                 ok: isOnline,
                 icon: Icons.cloud_done_outlined,
               ),
@@ -1123,7 +1370,9 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
                 title: 'MongoDB Database Cluster',
                 subtitle: dbConnected
                     ? 'MongoDB Atlas connected & persisting live data'
-                    : (isOnline ? 'Fallback mode ($storageMode)' : 'Awaiting API health check'),
+                    : (isOnline
+                          ? 'Fallback mode ($storageMode)'
+                          : 'Awaiting API health check'),
                 ok: dbConnected || isOnline,
                 icon: Icons.storage_outlined,
               ),
@@ -1151,7 +1400,9 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
               _item(
                 context,
                 title: 'Do Not Disturb Policy Engine',
-                subtitle: user?.dndEnabled == true ? 'Currently Armed (Night mode)' : 'Standby (Day mode)',
+                subtitle: user?.dndEnabled == true
+                    ? 'Currently Armed (Night mode)'
+                    : 'Standby (Day mode)',
                 ok: true,
                 icon: Icons.do_not_disturb_on_outlined,
               ),
@@ -1202,7 +1453,10 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
     final c = context.dnd;
     return DndCard(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s16,
+          vertical: Space.s12,
+        ),
         child: Row(
           children: [
             Icon(icon, color: ok ? c.armed : c.warning, size: 22),
@@ -1212,7 +1466,12 @@ class _SystemDiagnosticsSheetState extends State<_SystemDiagnosticsSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: context.text.labelLarge),
-                  Text(subtitle, style: context.text.bodySmall?.copyWith(color: c.textSecondary)),
+                  Text(
+                    subtitle,
+                    style: context.text.bodySmall?.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),

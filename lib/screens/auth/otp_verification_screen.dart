@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -66,13 +67,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       }
 
       setState(() => _localError = null);
-      context.read<AuthBloc>().add(AuthVerifyOtpRequested(
-            phone: widget.phone,
-            otp: code,
-          ));
+      context.read<AuthBloc>().add(
+        AuthVerifyOtpRequested(phone: widget.phone, otp: code),
+      );
     } catch (e, stack) {
       debugPrint('[OtpVerificationScreen._handleVerify] Error: $e\n$stack');
-      setState(() => _localError = 'Error: ${e.toString().replaceAll('Exception: ', '')}');
+      setState(
+        () => _localError =
+            'Error: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -83,7 +86,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       context.read<AuthBloc>().add(AuthResendOtpRequested(widget.phone));
     } catch (e, stack) {
       debugPrint('[OtpVerificationScreen._handleResend] Error: $e\n$stack');
-      setState(() => _localError = 'Resend error: ${e.toString().replaceAll('Exception: ', '')}');
+      setState(
+        () => _localError =
+            'Resend error: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -105,7 +111,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           });
           _startCountdown();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('A new verification code has been sent.')),
+            const SnackBar(
+              content: Text('A new verification code has been sent.'),
+            ),
           );
         } else if (state is AuthFailureState) {
           setState(() => _localError = state.error);
@@ -127,11 +135,19 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.symmetric(horizontal: Space.s24, vertical: Space.s16),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.s24,
+                    vertical: Space.s16,
+                  ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - Space.s32,
+                      minHeight: constraints.hasBoundedHeight
+                          ? (constraints.maxHeight - Space.s32)
+                                .clamp(0.0, double.infinity)
+                                .toDouble()
+                          : 0.0,
                     ),
                     child: IntrinsicHeight(
                       child: Column(
@@ -144,25 +160,35 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             alignment: Alignment.centerLeft,
                           ),
                           const SizedBox(height: Space.s16),
-                          Text('Verify Email Address', style: context.text.displayLarge),
+                          Text(
+                            'Verify Email Address',
+                            style: context.text.displayLarge,
+                          ),
                           const SizedBox(height: Space.s8),
                           Wrap(
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 'Code sent to ',
-                                style: context.text.bodyMedium!.copyWith(color: c.textSecondary),
+                                style: context.text.bodyMedium!.copyWith(
+                                  color: c.textSecondary,
+                                ),
                               ),
                               Text(
                                 widget.phone,
-                                style: context.text.labelLarge!.copyWith(color: c.accent, fontWeight: FontWeight.bold),
+                                style: context.text.labelLarge!.copyWith(
+                                  color: c.accent,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: Space.s4),
                           Text(
                             'Check your inbox or spam folder.',
-                            style: context.text.bodySmall!.copyWith(color: c.textSecondary),
+                            style: context.text.bodySmall!.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: Space.s32),
 
@@ -170,7 +196,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           const SizedBox(height: Space.s8),
                           DndCard(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Space.s16,
+                                vertical: 4,
+                              ),
                               child: TextField(
                                 controller: _otpController,
                                 focusNode: _focusNode,
@@ -199,7 +228,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             const SizedBox(height: Space.s12),
                             Text(
                               _localError!,
-                              style: context.text.bodySmall!.copyWith(color: c.critical),
+                              style: context.text.bodySmall!.copyWith(
+                                color: c.critical,
+                              ),
                             ),
                           ],
 
@@ -211,14 +242,20 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                                 _secondsRemaining > 0
                                     ? 'Resend code in ${_secondsRemaining}s'
                                     : "Didn't receive the code?",
-                                style: context.text.bodyMedium!.copyWith(color: c.textSecondary),
+                                style: context.text.bodyMedium!.copyWith(
+                                  color: c.textSecondary,
+                                ),
                               ),
                               TextButton(
-                                onPressed: _secondsRemaining == 0 ? _handleResend : null,
+                                onPressed: _secondsRemaining == 0
+                                    ? _handleResend
+                                    : null,
                                 child: Text(
                                   'Resend Code',
                                   style: context.text.labelLarge!.copyWith(
-                                    color: _secondsRemaining == 0 ? c.accent : c.border,
+                                    color: _secondsRemaining == 0
+                                        ? c.accent
+                                        : c.border,
                                   ),
                                 ),
                               ),
@@ -230,7 +267,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                           if (isLoading)
                             const Center(child: CircularProgressIndicator())
                           else
-                            AppButton('Verify & Continue', onPressed: _handleVerify),
+                            AppButton(
+                              'Verify & Continue',
+                              onPressed: _handleVerify,
+                            ),
                           const SizedBox(height: Space.s12),
                         ],
                       ),

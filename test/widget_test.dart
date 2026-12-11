@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +16,16 @@ import 'package:master_dnd/screens/stability_report_screen.dart';
 
 void main() {
   group('Master DND Widget & App Smoke Tests', () {
-    testWidgets('Master DND app mounts MaterialApp correctly', (WidgetTester tester) async {
+    testWidgets('Master DND app mounts MaterialApp correctly', (
+      WidgetTester tester,
+    ) async {
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        await SharedPreferences.getInstance();
+      });
+
       await tester.pumpWidget(const MasterDndApp());
+      await tester.pumpAndSettle();
       expect(find.byType(MaterialApp), findsOneWidget);
     });
   });
@@ -138,7 +147,13 @@ void main() {
         'customWhitelistOptions': ['Starred', 'Close Team'],
         'totalAppUsageMinutes': 42,
         'emergencyContacts': [
-          {'id': 'c1', 'name': 'Mom', 'phone': '123', 'relationship': 'Family', 'isVip': true},
+          {
+            'id': 'c1',
+            'name': 'Mom',
+            'phone': '123',
+            'relationship': 'Family',
+            'isVip': true,
+          },
         ],
       };
 
@@ -200,7 +215,11 @@ void main() {
           },
         ],
         'recommendations': [
-          {'title': 'High session adherence', 'detail': 'Great job!', 'tone': 'positive'},
+          {
+            'title': 'High session adherence',
+            'detail': 'Great job!',
+            'tone': 'positive',
+          },
         ],
       });
 
@@ -216,43 +235,45 @@ void main() {
   });
 
   group('UI Screen Interaction Widget Tests', () {
-    testWidgets('HomeScreen renders power button, duration chips, and handles toggle', (WidgetTester tester) async {
-      bool toggled = false;
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
-            BlocProvider<DndBloc>(create: (_) => DndBloc()),
-          ],
-          child: MaterialApp(
-            theme: dayTheme,
-            home: Scaffold(
-              body: HomeScreen(
-                dndOn: false,
-                onToggle: (v) => toggled = v,
+    testWidgets(
+      'HomeScreen renders power button, duration chips, and handles toggle',
+      (WidgetTester tester) async {
+        bool toggled = false;
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
+              BlocProvider<DndBloc>(create: (_) => DndBloc()),
+            ],
+            child: MaterialApp(
+              theme: dayTheme,
+              home: Scaffold(
+                body: HomeScreen(dndOn: false, onToggle: (v) => toggled = v),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Do Not Disturb is off'), findsOneWidget);
-      expect(find.text('30 min'), findsOneWidget);
-      expect(find.text('1 hour'), findsOneWidget);
-      expect(find.text('Until 6:30 AM'), findsOneWidget);
+        expect(find.text('Do Not Disturb is off'), findsOneWidget);
+        expect(find.text('30 min'), findsOneWidget);
+        expect(find.text('1 hour'), findsOneWidget);
+        expect(find.text('Until 6:30 AM'), findsOneWidget);
 
-      // Tap 30 min chip
-      await tester.tap(find.text('30 min'));
-      await tester.pumpAndSettle();
-      expect(find.text('Quiet for 30 minutes once started'), findsOneWidget);
+        // Tap 30 min chip
+        await tester.tap(find.text('30 min'));
+        await tester.pumpAndSettle();
+        expect(find.text('Quiet for 30 minutes once started'), findsOneWidget);
 
-      // Tap power button
-      await tester.tap(find.bySemanticsLabel('Turn Do Not Disturb on'));
-      await tester.pumpAndSettle();
-      expect(toggled, isTrue);
-    });
+        // Tap power button
+        await tester.tap(find.bySemanticsLabel('Turn Do Not Disturb on'));
+        await tester.pumpAndSettle();
+        expect(toggled, isTrue);
+      },
+    );
 
-    testWidgets('HomeScreen renders custom time chip and diagnostics button', (WidgetTester tester) async {
+    testWidgets('HomeScreen renders custom time chip and diagnostics button', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MultiBlocProvider(
           providers: [
@@ -261,12 +282,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: dayTheme,
-            home: Scaffold(
-              body: HomeScreen(
-                dndOn: false,
-                onToggle: (_) {},
-              ),
-            ),
+            home: Scaffold(body: HomeScreen(dndOn: false, onToggle: (_) {})),
           ),
         ),
       );
@@ -283,47 +299,45 @@ void main() {
       expect(find.text('Zoho Mail SMTP OTP Engine'), findsOneWidget);
     });
 
-    testWidgets('HomeScreen on state has no hardcoded Mom/Dr. Rao and allows adding VIP contacts', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
-            BlocProvider<DndBloc>(create: (_) => DndBloc()),
-          ],
-          child: MaterialApp(
-            theme: dayTheme,
-            home: Scaffold(
-              body: HomeScreen(
-                dndOn: true,
-                onToggle: (_) {},
-              ),
+    testWidgets(
+      'HomeScreen on state has no hardcoded Mom/Dr. Rao and allows adding VIP contacts',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
+              BlocProvider<DndBloc>(create: (_) => DndBloc()),
+            ],
+            child: MaterialApp(
+              theme: dayTheme,
+              home: Scaffold(body: HomeScreen(dndOn: true, onToggle: (_) {})),
             ),
           ),
-        ),
-      );
+        );
 
-      // Verify Mom and Dr. Rao are NOT present
-      expect(find.text('Mom'), findsNothing);
-      expect(find.text('Dr. Rao'), findsNothing);
+        // Verify Mom and Dr. Rao are NOT present
+        expect(find.text('Mom'), findsNothing);
+        expect(find.text('Dr. Rao'), findsNothing);
 
-      // Verify empty state and Add VIP button exist
-      expect(find.text('No allowed contacts yet'), findsOneWidget);
-      expect(find.text('Add VIP'), findsOneWidget);
+        // Verify empty state and Add VIP button exist
+        expect(find.text('No allowed contacts yet'), findsOneWidget);
+        expect(find.text('Add VIP'), findsOneWidget);
 
-      // Tap Add VIP button to open dialog
-      await tester.tap(find.text('Add VIP'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add Allowed Contact'), findsAtLeastNWidgets(1));
-      expect(find.text('Save Allowed Contact'), findsOneWidget);
-    });
+        // Tap Add VIP button to open dialog
+        await tester.tap(find.text('Add VIP'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add Allowed Contact'), findsAtLeastNWidgets(1));
+        expect(find.text('Save Allowed Contact'), findsOneWidget);
+      },
+    );
 
-    testWidgets('InsightsScreen renders headers and range chips', (WidgetTester tester) async {
+    testWidgets('InsightsScreen renders headers and range chips', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: dayTheme,
-          home: const Scaffold(
-            body: InsightsScreen(),
-          ),
+          home: const Scaffold(body: InsightsScreen()),
         ),
       );
 
@@ -333,31 +347,32 @@ void main() {
       expect(find.text('Month'), findsOneWidget);
     });
 
-    testWidgets('StabilityReportScreen renders headers, score gauge, and range chips', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
-            BlocProvider<DndBloc>(create: (_) => DndBloc()),
-          ],
-          child: MaterialApp(
-            theme: dayTheme,
-            home: const Scaffold(
-              body: StabilityReportScreen(),
+    testWidgets(
+      'StabilityReportScreen renders headers, score gauge, and range chips',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
+              BlocProvider<DndBloc>(create: (_) => DndBloc()),
+            ],
+            child: MaterialApp(
+              theme: dayTheme,
+              home: const Scaffold(body: StabilityReportScreen()),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Stability Report'), findsOneWidget);
-      expect(find.text('7 Days'), findsAtLeastNWidgets(1));
-      expect(find.text('30 Days'), findsOneWidget);
-      expect(find.text('90 Days'), findsOneWidget);
-      expect(find.text('All Time'), findsOneWidget);
-      expect(find.text('STABILITY'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('STABILITY PILLARS'), 200);
-      expect(find.text('STABILITY PILLARS'), findsOneWidget);
-    });
+        expect(find.text('Stability Report'), findsOneWidget);
+        expect(find.text('7 Days'), findsAtLeastNWidgets(1));
+        expect(find.text('30 Days'), findsOneWidget);
+        expect(find.text('90 Days'), findsOneWidget);
+        expect(find.text('All Time'), findsOneWidget);
+        expect(find.text('STABILITY'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('STABILITY PILLARS'), 200);
+        expect(find.text('STABILITY PILLARS'), findsOneWidget);
+      },
+    );
   });
 
   group('BLoC State Initialization Tests', () {
@@ -396,7 +411,14 @@ void main() {
       expect(shouldRebuild(otpSent), isFalse);
       expect(shouldRebuild(failure), isFalse);
       expect(shouldRebuild(const AuthUnauthenticated()), isTrue);
-      expect(shouldRebuild(const AuthenticatedState(user: UserModel(id: '1', phone: 'test'))), isTrue);
+      expect(
+        shouldRebuild(
+          const AuthenticatedState(
+            user: UserModel(id: '1', phone: 'test'),
+          ),
+        ),
+        isTrue,
+      );
     });
 
     test('AuthFailureState terminates loading and preserves error details', () {

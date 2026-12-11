@@ -9,7 +9,6 @@ import '../core/tokens.dart';
 import '../widgets/widgets.dart';
 import 'profile_editor_screen.dart';
 
-/// Figma: "4 Profiles" powered by DndBloc.
 class ProfilesScreen extends StatefulWidget {
   const ProfilesScreen({super.key});
 
@@ -26,7 +25,9 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
 
   void _open([DndProfile? profile]) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => ProfileEditorScreen(profile: profile)),
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileEditorScreen(profile: profile),
+      ),
     );
   }
 
@@ -34,54 +35,97 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   Widget build(BuildContext context) {
     return BlocBuilder<DndBloc, DndState>(
       builder: (context, state) {
-        final profiles = switch (state) {
-          DndLoaded(:final profiles) => profiles,
-          _ => sampleProfiles,
-        };
-        final activeCount = switch (state) {
-          DndLoaded(:final activeCount) => activeCount,
-          _ => profiles.where((p) => p.active).length,
-        };
-        final isLoading = state is DndLoading;
+        if (state is DndError) {
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Space.s24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 56),
+                  const SizedBox(height: Space.s16),
+                  Text(
+                    'Profiles unavailable',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: Space.s12),
+                  Text(state.message, textAlign: TextAlign.center),
+                  const SizedBox(height: Space.s24),
+                  FilledButton.icon(
+                    onPressed: () {
+                      context.read<DndBloc>().add(const DndLoadRequested());
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Try Again'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (state is! DndLoaded) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final profiles = state.profiles;
 
         return RefreshIndicator(
           onRefresh: () async {
-            context.read<DndBloc>().add(const DndLoadRequested());
+            final bloc = context.read<DndBloc>();
+
+            final completed = bloc.stream.firstWhere(
+              (state) => state is DndLoaded || state is DndError,
+            );
+
+            bloc.add(const DndLoadRequested());
+            await completed;
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(Space.s24, Space.s16, Space.s24, Space.s24),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              Space.s24,
+              Space.s16,
+              Space.s24,
+              Space.s24,
+            ),
             children: [
               ScreenHeader(
                 title: 'Profiles',
-                subtitle: '${profiles.length} profiles, $activeCount active',
+                subtitle:
+                    '${profiles.length} profiles, ${state.activeCount} active',
                 onAdd: () => _open(),
               ),
               const SizedBox(height: Space.s24),
-              if (isLoading && profiles.isEmpty)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(Space.s32),
-                    child: CircularProgressIndicator(),
+              if (profiles.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(Space.s24),
+                  child: Text(
+                    'No profiles yet. Create your first profile.',
+                    textAlign: TextAlign.center,
                   ),
-                )
-              else
-                for (var i = 0; i < profiles.length; i++) ...[
-                  ProfileCard(
-                    profile: profiles[i],
-                    onTap: () => _open(profiles[i]),
-                    onChanged: (v) {
-                      context.read<DndBloc>().add(
-                            DndToggleProfileRequested(
-                              profileId: profiles[i].id,
-                              active: v,
-                            ),
-                          );
-                    },
-                  ),
-                  const SizedBox(height: Space.s12),
-                ],
+                ),
+              for (final profile in profiles) ...[
+                ProfileCard(
+                  profile: profile,
+                  onTap: () => _open(profile),
+                  onChanged: (value) {
+                    context.read<DndBloc>().add(
+                      DndToggleProfileRequested(
+                        profileId: profile.id,
+                        active: value,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: Space.s12),
+              ],
               const SizedBox(height: Space.s12),
-              AppButton('Create a profile', type: AppButtonType.secondary, onPressed: () => _open()),
+              AppButton(
+                'Create a profile',
+                type: AppButtonType.secondary,
+                onPressed: () => _open(),
+              ),
             ],
           ),
         );

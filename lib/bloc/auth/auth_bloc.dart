@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -9,8 +10,8 @@ import 'auth_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
   AuthBloc({ApiService? apiService})
-      : _api = apiService ?? ApiService.instance,
-        super(const AuthInitial()) {
+    : _api = apiService ?? ApiService.instance,
+      super(const AuthInitial()) {
     on<AuthCheckRequested>(_onCheckRequested);
     on<AuthSendOtpRequested>(_onSendOtpRequested);
     on<AuthVerifyOtpRequested>(_onVerifyOtpRequested);
@@ -30,35 +31,50 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
   final ApiService _api;
 
   UserModel? get currentUser => switch (state) {
-        AuthenticatedState(:final user) => user,
-        AuthNeedsProfileFormState(:final user) => user,
-        _ => null,
-      };
+    AuthenticatedState(:final user) => user,
+    AuthNeedsProfileFormState(:final user) => user,
+    _ => null,
+  };
 
   Future<void> _onCheckRequested(
     AuthCheckRequested event,
     Emitter<AuthBlocState> emit,
   ) async {
     emit(const AuthLoading(message: 'Checking session...'));
+
     try {
-      final token = await _api.getToken();
+      final token = await _api.getToken().timeout(const Duration(seconds: 10));
+
       if (token == null || token.isEmpty) {
         emit(const AuthUnauthenticated());
         return;
       }
 
-      final profile = await _api.getProfile().timeout(const Duration(seconds: 4));
+      final profile = await _api.getProfile().timeout(
+        const Duration(seconds: 20),
+      );
+
       if (!profile.isProfileComplete || profile.name.trim().isEmpty) {
         emit(AuthNeedsProfileFormState(user: profile));
       } else {
         emit(AuthenticatedState(user: profile));
       }
-    } catch (e, stack) {
-      debugPrint('[AuthBloc._onCheckRequested] Session check error: $e\n$stack');
+    } on SessionExpiredException {
       try {
         await _api.clearSession();
-      } catch (_) {}
-      emit(const AuthUnauthenticated());
+      } catch (_) {
+        debugPrint('[AuthBloc] Session cleanup failed.');
+      }
+
+      emit(
+        const AuthUnauthenticated(
+          message: 'Session expired. Please sign in again.',
+        ),
+      );
+    } catch (e) {
+      debugPrint('[AuthBloc] Session verification failed: ${e.runtimeType}');
+
+      emit(const AuthSessionCheckFailed());
     }
   }
 
@@ -69,21 +85,29 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final previous = state;
     emit(const AuthLoading(message: 'Sending verification code...'));
     try {
-      final res = await _api.sendOtp(event.phone).timeout(
-        const Duration(seconds: 15),
-        onTimeout: () => throw TimeoutException('Request timed out while connecting to the backend.'),
+      final res = await _api
+          .sendOtp(event.phone)
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () => throw TimeoutException(
+              'Request timed out while connecting to the backend.',
+            ),
+          );
+      emit(
+        AuthOtpSentState(
+          phone: event.phone,
+          testOtp: res['testOtp']?.toString(),
+          expiresInSeconds: (res['expiresInSeconds'] as num?)?.toInt() ?? 300,
+        ),
       );
-      emit(AuthOtpSentState(
-        phone: event.phone,
-        testOtp: res['testOtp']?.toString(),
-        expiresInSeconds: (res['expiresInSeconds'] as num?)?.toInt() ?? 300,
-      ));
     } catch (e, stack) {
       debugPrint('[AuthBloc._onSendOtpRequested] Error: $e\n$stack');
-      emit(AuthFailureState(
-        error: e.toString().replaceAll('Exception: ', ''),
-        previousState: previous,
-      ));
+      emit(
+        AuthFailureState(
+          error: e.toString().replaceAll('Exception: ', ''),
+          previousState: previous,
+        ),
+      );
     }
   }
 
@@ -94,10 +118,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final previous = state;
     emit(const AuthLoading(message: 'Verifying code...'));
     try {
-      final res = await _api.verifyOtp(event.phone, event.otp).timeout(
-        const Duration(seconds: 15),
-        onTimeout: () => throw TimeoutException('Verification timed out. Please try again.'),
-      );
+      final res = await _api
+          .verifyOtp(event.phone, event.otp)
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () => throw TimeoutException(
+              'Verification timed out. Please try again.',
+            ),
+          );
       final isProfileComplete = res['isProfileComplete'] == true;
       final userMap = res['user'] as Map<String, dynamic>? ?? {};
       final user = UserModel.fromJson(userMap);
@@ -109,10 +137,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
       }
     } catch (e, stack) {
       debugPrint('[AuthBloc._onVerifyOtpRequested] Error: $e\n$stack');
-      emit(AuthFailureState(
-        error: e.toString().replaceAll('Exception: ', ''),
-        previousState: previous,
-      ));
+      emit(
+        AuthFailureState(
+          error: e.toString().replaceAll('Exception: ', ''),
+          previousState: previous,
+        ),
+      );
     }
   }
 
@@ -123,20 +153,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final previous = state;
     emit(const AuthLoading(message: 'Resending verification code...'));
     try {
-      final res = await _api.sendOtp(event.phone).timeout(
-        const Duration(seconds: 15),
-        onTimeout: () => throw TimeoutException('Resend timed out. Please try again.'),
+      final res = await _api
+          .sendOtp(event.phone)
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () =>
+                throw TimeoutException('Resend timed out. Please try again.'),
+          );
+      emit(
+        AuthOtpSentState(
+          phone: event.phone,
+          testOtp: res['testOtp']?.toString(),
+        ),
       );
-      emit(AuthOtpSentState(
-        phone: event.phone,
-        testOtp: res['testOtp']?.toString(),
-      ));
     } catch (e, stack) {
       debugPrint('[AuthBloc._onResendOtpRequested] Error: $e\n$stack');
-      emit(AuthFailureState(
-        error: e.toString().replaceAll('Exception: ', ''),
-        previousState: previous,
-      ));
+      emit(
+        AuthFailureState(
+          error: e.toString().replaceAll('Exception: ', ''),
+          previousState: previous,
+        ),
+      );
     }
   }
 
@@ -155,10 +192,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
       );
       emit(AuthenticatedState(user: updated));
     } catch (e) {
-      emit(AuthFailureState(
-        error: e.toString().replaceAll('Exception: ', ''),
-        previousState: previous,
-      ));
+      emit(
+        AuthFailureState(
+          error: e.toString().replaceAll('Exception: ', ''),
+          previousState: previous,
+        ),
+      );
     }
   }
 
@@ -180,10 +219,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
       );
       emit(AuthenticatedState(user: updated));
     } catch (e) {
-      emit(AuthFailureState(
-        error: e.toString().replaceAll('Exception: ', ''),
-        previousState: state,
-      ));
+      emit(
+        AuthFailureState(
+          error: e.toString().replaceAll('Exception: ', ''),
+          previousState: state,
+        ),
+      );
     }
   }
 
@@ -199,7 +240,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
       dndEnabled: target,
       activeSessionStart: target ? DateTime.now() : null,
       clearActiveSessionStart: !target,
-      activeSessionPlannedMinutes: event.durationMinutes ?? user.activeSessionPlannedMinutes,
+      activeSessionPlannedMinutes:
+          event.durationMinutes ?? user.activeSessionPlannedMinutes,
       activeSessionEndTime: target ? event.endTime : null,
       clearActiveSessionEndTime: !target,
       activeProfileName: event.profileName ?? user.activeProfileName,
@@ -214,9 +256,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
         profileName: event.profileName,
       );
       if (res['user'] is Map<String, dynamic>) {
-        emit(AuthenticatedState(user: UserModel.fromJson(res['user'] as Map<String, dynamic>)));
+        emit(
+          AuthenticatedState(
+            user: UserModel.fromJson(res['user'] as Map<String, dynamic>),
+          ),
+        );
       } else if (res['dndEnabled'] != target) {
-        emit(AuthenticatedState(user: user.copyWith(dndEnabled: res['dndEnabled'] == true)));
+        emit(
+          AuthenticatedState(
+            user: user.copyWith(dndEnabled: res['dndEnabled'] == true),
+          ),
+        );
       }
     } catch (_) {
       emit(AuthenticatedState(user: user));
@@ -230,7 +280,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final user = currentUser;
     if (user == null) return;
     try {
-      final updated = await _api.updatePreferences(addDurationMinutes: event.minutes);
+      final updated = await _api.updatePreferences(
+        addDurationMinutes: event.minutes,
+      );
       emit(AuthenticatedState(user: updated));
     } catch (_) {}
   }
@@ -242,7 +294,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final user = currentUser;
     if (user == null) return;
     try {
-      final updated = await _api.updatePreferences(removeDurationMinutes: event.minutes);
+      final updated = await _api.updatePreferences(
+        removeDurationMinutes: event.minutes,
+      );
       emit(AuthenticatedState(user: updated));
     } catch (_) {}
   }
@@ -259,15 +313,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
         phone: event.phone,
         relationship: event.relationship,
       );
-      final updatedCats = user.customContactCategories.contains(event.relationship)
+      final updatedCats =
+          user.customContactCategories.contains(event.relationship)
           ? user.customContactCategories
           : [...user.customContactCategories, event.relationship];
-      emit(AuthenticatedState(
-        user: user.copyWith(
-          emergencyContacts: contacts,
-          customContactCategories: updatedCats,
+      emit(
+        AuthenticatedState(
+          user: user.copyWith(
+            emergencyContacts: contacts,
+            customContactCategories: updatedCats,
+          ),
         ),
-      ));
+      );
     } catch (e) {
       debugPrint('[AuthBloc._onAddContact] Error: $e');
     }
@@ -281,7 +338,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     if (user == null) return;
     try {
       final contacts = await _api.deleteContact(event.contactId);
-      emit(AuthenticatedState(user: user.copyWith(emergencyContacts: contacts)));
+      emit(
+        AuthenticatedState(user: user.copyWith(emergencyContacts: contacts)),
+      );
     } catch (e) {
       debugPrint('[AuthBloc._onDeleteContact] Error: $e');
     }
@@ -294,7 +353,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthBlocState> {
     final user = currentUser;
     if (user == null) return;
     try {
-      final updated = await _api.updatePreferences(addWhitelistOption: event.option);
+      final updated = await _api.updatePreferences(
+        addWhitelistOption: event.option,
+      );
       emit(AuthenticatedState(user: updated));
     } catch (_) {}
   }

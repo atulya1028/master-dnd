@@ -1,10 +1,11 @@
+const { randomInt } = require('node:crypto');
 const https = require('https');
 
 /**
  * Generate a cryptographically random or high-entropy 6-digit numeric OTP (100000 - 999999).
  */
 const generateOtp = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000, 1000000).toString();
 };
 
 /**

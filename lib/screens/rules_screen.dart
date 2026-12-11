@@ -21,8 +21,22 @@ class _RulesScreenState extends State<RulesScreen> {
   bool _isLoading = true;
   List<DndRule> _rules = [];
 
-  static const List<String> _baseFilters = ['All', 'Time', 'Places', 'Wi-Fi', 'Calendar'];
-  static const List<String> _allDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const List<String> _baseFilters = [
+    'All',
+    'Time',
+    'Places',
+    'Wi-Fi',
+    'Calendar',
+  ];
+  static const List<String> _allDays = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
 
   @override
   void initState() {
@@ -80,9 +94,9 @@ class _RulesScreenState extends State<RulesScreen> {
       setState(() => _rules.removeWhere((r) => r.id == rule.id));
       await ApiService.instance.deleteRule(rule.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Rule "${rule.title}" deleted')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Rule "${rule.title}" deleted')));
       }
     }
   }
@@ -97,20 +111,31 @@ class _RulesScreenState extends State<RulesScreen> {
   List<String> _availableProfileNames() {
     final dndState = context.read<DndBloc>().state;
     final list = switch (dndState) {
-      DndLoaded(:final profiles) when profiles.isNotEmpty => profiles.map((p) => p.name).toList(),
-      _ => sampleProfiles.map((p) => p.name).toList(),
+      DndLoaded(:final profiles) => profiles.map((p) => p.name).toList(),
+      _ => <String>[],
     };
     return list;
   }
 
   void _showRuleSheet({DndRule? existing}) {
+    if (_availableProfileNames().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Load or create a profile before configuring rules.'),
+        ),
+      );
+      return;
+    }
+
     final isEdit = existing != null;
     final titleController = TextEditingController(text: existing?.title ?? '');
     final subtitleController = TextEditingController(
       text: existing?.subtitle ?? '10:00 PM – 7:00 AM (Mon - Fri)',
     );
     final customTypeController = TextEditingController();
-    final customConditionController = TextEditingController(text: existing?.customCondition ?? '');
+    final customConditionController = TextEditingController(
+      text: existing?.customCondition ?? '',
+    );
 
     final baseTypes = ['schedule', 'location', 'wifi', 'calendar'];
     final typeLabels = ['Time', 'Places', 'Wi-Fi', 'Calendar'];
@@ -130,7 +155,7 @@ class _RulesScreenState extends State<RulesScreen> {
     final profileNames = _availableProfileNames();
     String selectedProfile = existing?.targetProfileName.isNotEmpty == true
         ? existing!.targetProfileName
-        : (profileNames.isNotEmpty ? profileNames.first : 'Sleep');
+        : profileNames.first;
     if (!profileNames.contains(selectedProfile)) {
       profileNames.insert(0, selectedProfile);
     }
@@ -141,10 +166,13 @@ class _RulesScreenState extends State<RulesScreen> {
     void updateScheduleText() {
       final daysText = selectedDays.length == 7
           ? 'Every day'
-          : (selectedDays.length == 5 && !selectedDays.contains('Sat') && !selectedDays.contains('Sun')
-              ? 'Mon - Fri'
-              : selectedDays.join(', '));
-      subtitleController.text = '${_formatTimeOfDay(startTime)} – ${_formatTimeOfDay(endTime)} ($daysText)';
+          : (selectedDays.length == 5 &&
+                    !selectedDays.contains('Sat') &&
+                    !selectedDays.contains('Sun')
+                ? 'Mon - Fri'
+                : selectedDays.join(', '));
+      subtitleController.text =
+          '${_formatTimeOfDay(startTime)} – ${_formatTimeOfDay(endTime)} ($daysText)';
     }
 
     showModalBottomSheet<void>(
@@ -172,12 +200,17 @@ class _RulesScreenState extends State<RulesScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(isEdit ? 'Edit Rule' : 'Create New Rule',
-                              style: modalCtx.text.titleLarge),
+                          child: Text(
+                            isEdit ? 'Edit Rule' : 'Create New Rule',
+                            style: modalCtx.text.titleLarge,
+                          ),
                         ),
                         if (isEdit)
                           IconButton(
-                            icon: Icon(Icons.delete_outline, color: modalCtx.dnd.critical),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: modalCtx.dnd.critical,
+                            ),
                             tooltip: 'Delete Rule',
                             onPressed: () {
                               Navigator.of(modalCtx).pop();
@@ -191,7 +224,10 @@ class _RulesScreenState extends State<RulesScreen> {
                     const SizedBox(height: Space.s8),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: titleController,
                           style: modalCtx.text.titleMedium,
@@ -221,11 +257,14 @@ class _RulesScreenState extends State<RulesScreen> {
                                   if (i == 0) {
                                     updateScheduleText();
                                   } else if (i == 1) {
-                                    subtitleController.text = 'When arriving at Office';
+                                    subtitleController.text =
+                                        'When arriving at Office';
                                   } else if (i == 2) {
-                                    subtitleController.text = 'Connected to Home Wi-Fi';
+                                    subtitleController.text =
+                                        'Connected to Home Wi-Fi';
                                   } else {
-                                    subtitleController.text = 'During "Busy" calendar events';
+                                    subtitleController.text =
+                                        'During "Busy" calendar events';
                                   }
                                 }
                               });
@@ -234,7 +273,8 @@ class _RulesScreenState extends State<RulesScreen> {
                         ChoiceChip(
                           label: const Text('+ Custom'),
                           selected: useCustomType,
-                          onSelected: (_) => setModalState(() => useCustomType = true),
+                          onSelected: (_) =>
+                              setModalState(() => useCustomType = true),
                         ),
                       ],
                     ),
@@ -242,7 +282,10 @@ class _RulesScreenState extends State<RulesScreen> {
                       const SizedBox(height: Space.s12),
                       DndCard(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s16,
+                            vertical: 4,
+                          ),
                           child: TextField(
                             controller: customTypeController,
                             style: modalCtx.text.titleMedium,
@@ -265,7 +308,8 @@ class _RulesScreenState extends State<RulesScreen> {
                           ChoiceChip(
                             label: Text(pname),
                             selected: selectedProfile == pname,
-                            onSelected: (_) => setModalState(() => selectedProfile = pname),
+                            onSelected: (_) =>
+                                setModalState(() => selectedProfile = pname),
                           ),
                       ],
                     ),
@@ -283,7 +327,9 @@ class _RulesScreenState extends State<RulesScreen> {
                             onSelected: (sel) {
                               setModalState(() {
                                 if (sel) {
-                                  if (!selectedDays.contains(day)) selectedDays.add(day);
+                                  if (!selectedDays.contains(day)) {
+                                    selectedDays.add(day);
+                                  }
                                 } else if (selectedDays.length > 1) {
                                   selectedDays.remove(day);
                                 }
@@ -304,7 +350,9 @@ class _RulesScreenState extends State<RulesScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               icon: const Icon(Icons.access_time, size: 16),
-                              label: Text('Start: ${_formatTimeOfDay(startTime)}'),
+                              label: Text(
+                                'Start: ${_formatTimeOfDay(startTime)}',
+                              ),
                               onPressed: () async {
                                 final picked = await showTimePicker(
                                   context: modalCtx,
@@ -323,7 +371,10 @@ class _RulesScreenState extends State<RulesScreen> {
                           const SizedBox(width: Space.s8),
                           Expanded(
                             child: OutlinedButton.icon(
-                              icon: const Icon(Icons.access_time_filled, size: 16),
+                              icon: const Icon(
+                                Icons.access_time_filled,
+                                size: 16,
+                              ),
                               label: Text('End: ${_formatTimeOfDay(endTime)}'),
                               onPressed: () async {
                                 final picked = await showTimePicker(
@@ -344,11 +395,16 @@ class _RulesScreenState extends State<RulesScreen> {
                       ),
                       const SizedBox(height: Space.s16),
                     ],
-                    const OverlineText('Trigger Condition / Schedule Description'),
+                    const OverlineText(
+                      'Trigger Condition / Schedule Description',
+                    ),
                     const SizedBox(height: Space.s8),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: subtitleController,
                           style: modalCtx.text.titleMedium,
@@ -364,88 +420,109 @@ class _RulesScreenState extends State<RulesScreen> {
                     const SizedBox(height: Space.s8),
                     DndCard(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           controller: customConditionController,
                           style: modalCtx.text.bodyLarge,
                           decoration: const InputDecoration(
-                            hintText: 'e.g. Wi-Fi SSID, Office address, or App name',
+                            hintText:
+                                'e.g. Wi-Fi SSID, Office address, or App name',
                             border: InputBorder.none,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: Space.s24),
-                    AppButton(isEdit ? 'Save Changes' : 'Create Rule', onPressed: () async {
-                      final title = titleController.text.trim();
-                      if (title.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter a rule title')),
-                        );
-                        return;
-                      }
-                      final triggerType = useCustomType && customTypeController.text.trim().isNotEmpty
-                          ? customTypeController.text.trim().toLowerCase()
-                          : baseTypes[selectedTypeIndex];
-                      final sub = subtitleController.text.trim().isNotEmpty
-                          ? subtitleController.text.trim()
-                          : 'Trigger: $triggerType';
-                      final cond = customConditionController.text.trim();
-
-                      Navigator.of(modalCtx).pop();
-
-                      if (isEdit) {
-                        setState(() {
-                          _rules = [
-                            for (final r in _rules)
-                              if (r.id == existing.id)
-                                r.copyWith(
-                                  title: title,
-                                  subtitle: sub,
-                                  triggerType: triggerType,
-                                  days: selectedDays,
-                                  targetProfileName: selectedProfile,
-                                  customCondition: cond,
-                                )
-                              else
-                                r,
-                          ];
-                        });
-                        await ApiService.instance.updateRule(
-                          existing.id,
-                          title: title,
-                          subtitle: sub,
-                          triggerType: triggerType,
-                          days: selectedDays,
-                          targetProfileName: selectedProfile,
-                          customCondition: cond,
-                        );
-                        if (mounted) {
+                    AppButton(
+                      isEdit ? 'Save Changes' : 'Create Rule',
+                      onPressed: () async {
+                        final title = titleController.text.trim();
+                        if (title.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Rule "$title" updated in database')),
+                            const SnackBar(
+                              content: Text('Please enter a rule title'),
+                            ),
                           );
+                          return;
                         }
-                      } else {
-                        final newRule = DndRule(
-                          title: title,
-                          subtitle: sub,
-                          triggerType: triggerType,
-                          days: selectedDays,
-                          targetProfileName: selectedProfile,
-                          customCondition: cond,
-                          active: true,
-                        );
-                        final created = await ApiService.instance.createRule(newRule);
-                        if (created != null && mounted) {
-                          setState(() => _rules.add(created));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Rule "$title" saved to database')),
+                        final triggerType =
+                            useCustomType &&
+                                customTypeController.text.trim().isNotEmpty
+                            ? customTypeController.text.trim().toLowerCase()
+                            : baseTypes[selectedTypeIndex];
+                        final sub = subtitleController.text.trim().isNotEmpty
+                            ? subtitleController.text.trim()
+                            : 'Trigger: $triggerType';
+                        final cond = customConditionController.text.trim();
+
+                        Navigator.of(modalCtx).pop();
+
+                        if (isEdit) {
+                          setState(() {
+                            _rules = [
+                              for (final r in _rules)
+                                if (r.id == existing.id)
+                                  r.copyWith(
+                                    title: title,
+                                    subtitle: sub,
+                                    triggerType: triggerType,
+                                    days: selectedDays,
+                                    targetProfileName: selectedProfile,
+                                    customCondition: cond,
+                                  )
+                                else
+                                  r,
+                            ];
+                          });
+                          await ApiService.instance.updateRule(
+                            existing.id,
+                            title: title,
+                            subtitle: sub,
+                            triggerType: triggerType,
+                            days: selectedDays,
+                            targetProfileName: selectedProfile,
+                            customCondition: cond,
                           );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Rule "$title" updated in database',
+                                ),
+                              ),
+                            );
+                          }
                         } else {
-                          _fetchRules();
+                          final newRule = DndRule(
+                            title: title,
+                            subtitle: sub,
+                            triggerType: triggerType,
+                            days: selectedDays,
+                            targetProfileName: selectedProfile,
+                            customCondition: cond,
+                            active: true,
+                          );
+                          final created = await ApiService.instance.createRule(
+                            newRule,
+                          );
+                          if (created != null && mounted) {
+                            setState(() => _rules.add(created));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Rule "$title" saved to database',
+                                ),
+                              ),
+                            );
+                          } else {
+                            _fetchRules();
+                          }
                         }
-                      }
-                    }),
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -483,7 +560,9 @@ class _RulesScreenState extends State<RulesScreen> {
     return _rules.where((r) {
       final t = r.triggerType.toLowerCase();
       if (category == 'time') return t == 'schedule' || t == 'time';
-      if (category == 'places') return t == 'location' || t == 'places' || t == 'place';
+      if (category == 'places') {
+        return t == 'location' || t == 'places' || t == 'place';
+      }
       if (category == 'wi-fi') return t == 'wifi' || t == 'wi-fi';
       if (category == 'calendar') return t == 'calendar';
       return t == category;
@@ -501,11 +580,17 @@ class _RulesScreenState extends State<RulesScreen> {
     return RefreshIndicator(
       onRefresh: _fetchRules,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.s24, Space.s16, Space.s24, Space.s24),
+        padding: const EdgeInsets.fromLTRB(
+          Space.s24,
+          Space.s16,
+          Space.s24,
+          Space.s24,
+        ),
         children: [
           ScreenHeader(
             title: 'Rules',
-            subtitle: '${_rules.length} schedules and triggers ($activeRulesCount active)',
+            subtitle:
+                '${_rules.length} schedules and triggers ($activeRulesCount active)',
             onAdd: () => _showRuleSheet(),
           ),
           const SizedBox(height: Space.s16),
@@ -538,7 +623,10 @@ class _RulesScreenState extends State<RulesScreen> {
                   children: [
                     Icon(DndIcons.clock, size: 48, color: c.textSecondary),
                     const SizedBox(height: Space.s12),
-                    Text('No rules found in this category', style: context.text.bodyMedium),
+                    Text(
+                      'No rules found in this category',
+                      style: context.text.bodyMedium,
+                    ),
                     const SizedBox(height: Space.s16),
                     AppButton(
                       'Add a rule',
@@ -559,16 +647,27 @@ class _RulesScreenState extends State<RulesScreen> {
                       onTap: () => _showRuleSheet(existing: rules[i]),
                       onLongPress: () => _deleteRule(rules[i]),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: 12,
+                        ),
                         child: Row(
                           children: [
-                            IconTile(icon: rules[i].icon, size: 40, iconSize: 20, filled: rules[i].active),
+                            IconTile(
+                              icon: rules[i].icon,
+                              size: 40,
+                              iconSize: 20,
+                              filled: rules[i].active,
+                            ),
                             const SizedBox(width: Space.s12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(rules[i].title, style: context.text.labelLarge),
+                                  Text(
+                                    rules[i].title,
+                                    style: context.text.labelLarge,
+                                  ),
                                   Text(
                                     rules[i].targetProfileName.isNotEmpty
                                         ? '${rules[i].subtitle} • ${rules[i].targetProfileName}'
@@ -581,7 +680,8 @@ class _RulesScreenState extends State<RulesScreen> {
                             IconButton(
                               icon: const Icon(Icons.edit_outlined, size: 18),
                               tooltip: 'Edit Schedule',
-                              onPressed: () => _showRuleSheet(existing: rules[i]),
+                              onPressed: () =>
+                                  _showRuleSheet(existing: rules[i]),
                             ),
                             Switch(
                               value: rules[i].active,
@@ -596,7 +696,11 @@ class _RulesScreenState extends State<RulesScreen> {
               ),
             ),
           const SizedBox(height: Space.s24),
-          AppButton('Add new rule', type: AppButtonType.secondary, onPressed: () => _showRuleSheet()),
+          AppButton(
+            'Add new rule',
+            type: AppButtonType.secondary,
+            onPressed: () => _showRuleSheet(),
+          ),
         ],
       ),
     );

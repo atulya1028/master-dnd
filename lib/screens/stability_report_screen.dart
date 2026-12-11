@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -25,7 +26,12 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
   int? _selectedPointIndex;
   StabilityReportData _report = StabilityReportData.empty();
 
-  static const List<String> _rangeLabels = ['7 Days', '30 Days', '90 Days', 'All Time'];
+  static const List<String> _rangeLabels = [
+    '7 Days',
+    '30 Days',
+    '90 Days',
+    'All Time',
+  ];
 
   @override
   void initState() {
@@ -36,12 +42,16 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
   Future<void> _fetchReport(int range) async {
     setState(() => _isLoading = true);
     try {
-      final fetched = await ApiService.instance.getStabilityReport(range: range);
+      final fetched = await ApiService.instance.getStabilityReport(
+        range: range,
+      );
       if (mounted) {
         setState(() {
           _report = fetched;
           _isLoading = false;
-          _selectedPointIndex = fetched.trend.isNotEmpty ? fetched.trend.length - 1 : null;
+          _selectedPointIndex = fetched.trend.isNotEmpty
+              ? fetched.trend.length - 1
+              : null;
         });
       }
     } catch (_) {
@@ -59,7 +69,9 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
     final saved = await showLogSessionSheet(context);
     if (saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Session saved & stability report updated')),
+        const SnackBar(
+          content: Text('Session saved & stability report updated'),
+        ),
       );
       _fetchReport(_range);
     }
@@ -68,9 +80,8 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
   Future<void> _deleteLog(DndActivityLog log) async {
     final ok = await ApiService.instance.deleteActivityLog(log.id);
     if (ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Log entry removed')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Log entry removed')));
       _fetchReport(_range);
     }
   }
@@ -98,13 +109,18 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
     final scoreColor = !_report.hasData
         ? c.textSecondary
         : _report.overallStabilityScore >= 75
-            ? c.armed
-            : (_report.overallStabilityScore >= 50 ? c.accent : c.warning);
+        ? c.armed
+        : (_report.overallStabilityScore >= 50 ? c.accent : c.warning);
 
     return RefreshIndicator(
       onRefresh: () => _fetchReport(_range),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Space.s24, Space.s16, Space.s24, Space.s32),
+        padding: const EdgeInsets.fromLTRB(
+          Space.s24,
+          Space.s16,
+          Space.s24,
+          Space.s32,
+        ),
         children: [
           ScreenHeader(
             title: 'Stability Report',
@@ -153,7 +169,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                Text('STABILITY', style: context.text.labelSmall),
+                                Text(
+                                  'STABILITY',
+                                  style: context.text.labelSmall,
+                                ),
                               ],
                             ),
                           ),
@@ -165,14 +184,19 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: scoreColor.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(Radii.pill),
                               ),
                               child: Text(
                                 _report.stabilityGrade,
-                                style: context.text.labelLarge!.copyWith(color: scoreColor),
+                                style: context.text.labelLarge!.copyWith(
+                                  color: scoreColor,
+                                ),
                               ),
                             ),
                             const SizedBox(height: Space.s8),
@@ -219,17 +243,29 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const OverlineText('Stability Trajectory'),
-                          const SizedBox(height: 2),
-                          Text('Stability % & Quiet Hours over time', style: context.text.labelLarge),
-                        ],
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const OverlineText('Stability Trajectory'),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Stability % & Quiet Hours over time',
+                              style: context.text.labelLarge,
+                            ),
+                          ],
+                        ),
                       ),
-                      Text(
-                        _rangeLabels[_range],
-                        style: context.text.bodySmall!.copyWith(color: c.accent),
+                      const SizedBox(width: Space.s8),
+                      Flexible(
+                        child: Text(
+                          _rangeLabels[_range],
+                          textAlign: TextAlign.end,
+                          style: context.text.bodySmall!.copyWith(
+                            color: c.accent,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -255,9 +291,12 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                             onTapDown: (details) {
                               final count = _report.trend.length;
                               if (count == 0) return;
-                              final idx = ((details.localPosition.dx / constraints.maxWidth) * count)
-                                  .floor()
-                                  .clamp(0, count - 1);
+                              final idx =
+                                  ((details.localPosition.dx /
+                                              constraints.maxWidth) *
+                                          count)
+                                      .floor()
+                                      .clamp(0, count - 1);
                               setState(() => _selectedPointIndex = idx);
                             },
                             child: CustomPaint(
@@ -276,16 +315,25 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                     ),
                     const SizedBox(height: Space.s8),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         for (var i = 0; i < _report.trend.length; i++)
-                          GestureDetector(
-                            onTap: () => setState(() => _selectedPointIndex = i),
-                            child: Text(
-                              _report.trend[i].label,
-                              style: context.text.bodySmall!.copyWith(
-                                fontWeight: _selectedPointIndex == i ? FontWeight.bold : FontWeight.normal,
-                                color: _selectedPointIndex == i ? c.accent : c.textSecondary,
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  setState(() => _selectedPointIndex = i),
+                              child: Text(
+                                _report.trend[i].label,
+                                textAlign: TextAlign.center,
+                                softWrap: true,
+                                style: context.text.bodySmall!.copyWith(
+                                  fontWeight: _selectedPointIndex == i
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: _selectedPointIndex == i
+                                      ? c.accent
+                                      : c.textSecondary,
+                                ),
                               ),
                             ),
                           ),
@@ -294,7 +342,9 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                     if (_selectedPointIndex != null &&
                         _selectedPointIndex! < _report.trend.length) ...[
                       const SizedBox(height: Space.s12),
-                      _SelectedBucketDetail(point: _report.trend[_selectedPointIndex!]),
+                      _SelectedBucketDetail(
+                        point: _report.trend[_selectedPointIndex!],
+                      ),
                     ],
                   ],
                 ],
@@ -313,12 +363,35 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                 children: [
                   const OverlineText('Stability Pillars'),
                   const SizedBox(height: Space.s4),
-                  Text('How your overall score is calculated', style: context.text.labelLarge),
+                  Text(
+                    'How your overall score is calculated',
+                    style: context.text.labelLarge,
+                  ),
                   const SizedBox(height: Space.s12),
-                  _pillarRow(context, 'Session Adherence (35%)', pillars.adherenceScore, c.accent),
-                  _pillarRow(context, 'Daily Consistency (25%)', pillars.consistencyScore, c.armed),
-                  _pillarRow(context, 'Focus Check-in Rating (25%)', pillars.focusRatingScore, c.accent),
-                  _pillarRow(context, 'Distraction Shield (15%)', pillars.shieldScore, c.warning),
+                  _pillarRow(
+                    context,
+                    'Session Adherence (35%)',
+                    pillars.adherenceScore,
+                    c.accent,
+                  ),
+                  _pillarRow(
+                    context,
+                    'Daily Consistency (25%)',
+                    pillars.consistencyScore,
+                    c.armed,
+                  ),
+                  _pillarRow(
+                    context,
+                    'Focus Check-in Rating (25%)',
+                    pillars.focusRatingScore,
+                    c.accent,
+                  ),
+                  _pillarRow(
+                    context,
+                    'Distraction Shield (15%)',
+                    pillars.shieldScore,
+                    c.warning,
+                  ),
                 ],
               ),
             ),
@@ -375,7 +448,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                   children: [
                     const OverlineText('Profile Stability'),
                     const SizedBox(height: Space.s4),
-                    Text('Performance by DND mode', style: context.text.labelLarge),
+                    Text(
+                      'Performance by DND mode',
+                      style: context.text.labelLarge,
+                    ),
                     const SizedBox(height: Space.s12),
                     for (final p in _report.profileStability)
                       Padding(
@@ -397,10 +473,15 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(Radii.pill),
                               child: LinearProgressIndicator(
-                                value: (p.avgStabilityScore / 100).clamp(0.04, 1.0),
+                                value: (p.avgStabilityScore / 100).clamp(
+                                  0.04,
+                                  1.0,
+                                ),
                                 minHeight: 8,
                                 backgroundColor: c.surfaceAlt,
-                                color: p.avgStabilityScore >= 75 ? c.armed : c.accent,
+                                color: p.avgStabilityScore >= 75
+                                    ? c.armed
+                                    : c.accent,
                               ),
                             ),
                           ],
@@ -428,8 +509,8 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                         rec.tone == 'positive'
                             ? Icons.trending_up
                             : (rec.tone == 'warning'
-                                ? Icons.warning_amber_rounded
-                                : Icons.lightbulb_outline),
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.lightbulb_outline),
                         color: rec.tone == 'positive'
                             ? c.armed
                             : (rec.tone == 'warning' ? c.warning : c.accent),
@@ -462,7 +543,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
               const OverlineText('Session & Check-in History'),
               TextButton.icon(
                 icon: Icon(Icons.add, size: 16, color: c.accent),
-                label: Text('Log entry', style: context.text.labelLarge?.copyWith(color: c.accent)),
+                label: Text(
+                  'Log entry',
+                  style: context.text.labelLarge?.copyWith(color: c.accent),
+                ),
                 onPressed: _handleLogSession,
               ),
             ],
@@ -476,7 +560,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                   children: [
                     Icon(Icons.history, size: 32, color: c.textSecondary),
                     const SizedBox(height: Space.s8),
-                    Text('No session history yet', style: context.text.titleMedium),
+                    Text(
+                      'No session history yet',
+                      style: context.text.titleMedium,
+                    ),
                     const SizedBox(height: Space.s4),
                     Text(
                       'Toggle Master DND on/off or tap Log entry to record sessions in the database.',
@@ -492,7 +579,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
               children: [
                 for (final log in _report.recentLogs)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: Space.s12,
+                    ),
                     child: Row(
                       children: [
                         IconTile(
@@ -520,7 +610,11 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
                           ),
                         ),
                         IconButton(
-                          icon: Icon(Icons.delete_outline, size: 18, color: c.textSecondary),
+                          icon: Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: c.textSecondary,
+                          ),
                           tooltip: 'Delete entry',
                           onPressed: () => _deleteLog(log),
                         ),
@@ -558,7 +652,12 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
     );
   }
 
-  Widget _pillarRow(BuildContext context, String label, int score, Color color) {
+  Widget _pillarRow(
+    BuildContext context,
+    String label,
+    int score,
+    Color color,
+  ) {
     final c = context.dnd;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s12),
@@ -569,7 +668,10 @@ class _StabilityReportScreenState extends State<StabilityReportScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: context.text.bodyMedium),
-              Text('$score%', style: context.text.labelLarge!.copyWith(color: color)),
+              Text(
+                '$score%',
+                style: context.text.labelLarge!.copyWith(color: color),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -601,8 +703,10 @@ class _SelectedBucketDetail extends StatelessWidget {
         color: c.surfaceAlt,
         borderRadius: BorderRadius.circular(Radii.input),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        spacing: Space.s8,
+        runSpacing: Space.s4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             '${point.label}: ${point.stabilityScore}% stability',
@@ -696,7 +800,10 @@ class _StabilityTrendPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
-    final maxQuiet = points.fold<double>(1.0, (m, p) => p.quietHours > m ? p.quietHours : m);
+    final maxQuiet = points.fold<double>(
+      1.0,
+      (m, p) => p.quietHours > m ? p.quietHours : m,
+    );
     final n = points.length;
     final stepX = n > 1 ? size.width / (n - 1) : size.width / 2;
     final barPaint = Paint()..color = barColor;
@@ -719,7 +826,11 @@ class _StabilityTrendPainter extends CustomPainter {
 
     for (var i = 0; i < n; i++) {
       final x = n > 1 ? i * stepX : size.width / 2;
-      final y = size.height - ((points[i].stabilityScore.clamp(0, 100) / 100.0) * (size.height - 16)) - 8;
+      final y =
+          size.height -
+          ((points[i].stabilityScore.clamp(0, 100) / 100.0) *
+              (size.height - 16)) -
+          8;
       coords.add(Offset(x, y));
       if (i == 0) {
         path.moveTo(x, y);
@@ -770,5 +881,6 @@ class _StabilityTrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StabilityTrendPainter oldDelegate) =>
-      oldDelegate.points != points || oldDelegate.selectedIndex != selectedIndex;
+      oldDelegate.points != points ||
+      oldDelegate.selectedIndex != selectedIndex;
 }

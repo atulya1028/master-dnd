@@ -36,14 +36,20 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
         return;
       }
       if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-        setState(() => _localError = 'Please enter a valid email address (e.g. name@example.com).');
+        setState(
+          () => _localError =
+              'Please enter a valid email address (e.g. name@example.com).',
+        );
         return;
       }
 
       context.read<AuthBloc>().add(AuthSendOtpRequested(email));
     } catch (e, stack) {
       debugPrint('[PhoneLoginScreen._handleSendOtp] UI exception: $e\n$stack');
-      setState(() => _localError = 'Unexpected error: ${e.toString().replaceAll('Exception: ', '')}');
+      setState(
+        () => _localError =
+            'Unexpected error: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -88,11 +94,19 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.symmetric(horizontal: Space.s24, vertical: Space.s16),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.s24,
+                    vertical: Space.s16,
+                  ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - Space.s32,
+                      minHeight: constraints.hasBoundedHeight
+                          ? (constraints.maxHeight - Space.s32)
+                                .clamp(0.0, double.infinity)
+                                .toDouble()
+                          : 0.0,
                     ),
                     child: IntrinsicHeight(
                       child: Column(
@@ -102,15 +116,27 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                           Container(
                             width: 64,
                             height: 64,
-                            decoration: BoxDecoration(color: c.accentTint, shape: BoxShape.circle),
-                            child: Icon(DndIcons.moon, size: 32, color: c.accent),
+                            decoration: BoxDecoration(
+                              color: c.accentTint,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              DndIcons.moon,
+                              size: 32,
+                              color: c.accent,
+                            ),
                           ),
                           const SizedBox(height: Space.s24),
-                          Text('Welcome to Master DND', style: context.text.displayLarge),
+                          Text(
+                            'Welcome to Master DND',
+                            style: context.text.displayLarge,
+                          ),
                           const SizedBox(height: Space.s8),
                           Text(
                             'Enter your email address to receive a secure 6-digit verification code.',
-                            style: context.text.bodyLarge!.copyWith(color: c.textSecondary),
+                            style: context.text.bodyLarge!.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: Space.s32),
 
@@ -119,17 +145,26 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
 
                           DndCard(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Space.s16,
+                                vertical: 4,
+                              ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.mail_outline, size: 20, color: c.textSecondary),
+                                  Icon(
+                                    Icons.mail_outline,
+                                    size: 20,
+                                    color: c.textSecondary,
+                                  ),
                                   const SizedBox(width: Space.s12),
                                   Expanded(
                                     child: TextField(
                                       controller: _emailController,
                                       keyboardType: TextInputType.emailAddress,
                                       autocorrect: false,
-                                      autofillHints: const [AutofillHints.email],
+                                      autofillHints: const [
+                                        AutofillHints.email,
+                                      ],
                                       style: context.text.titleMedium,
                                       decoration: const InputDecoration(
                                         hintText: 'you@example.com',
@@ -147,7 +182,9 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                             const SizedBox(height: Space.s12),
                             Text(
                               _localError!,
-                              style: context.text.bodySmall!.copyWith(color: c.critical),
+                              style: context.text.bodySmall!.copyWith(
+                                color: c.critical,
+                              ),
                             ),
                           ],
                           const SizedBox(height: Space.s16),
@@ -159,12 +196,18 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.mark_email_read_outlined, size: 18, color: c.accent),
+                                Icon(
+                                  Icons.mark_email_read_outlined,
+                                  size: 18,
+                                  color: c.accent,
+                                ),
                                 const SizedBox(width: Space.s8),
                                 Expanded(
                                   child: Text(
                                     'A real 6-digit verification code will be sent to your email inbox.',
-                                    style: context.text.bodySmall!.copyWith(color: c.textSecondary),
+                                    style: context.text.bodySmall!.copyWith(
+                                      color: c.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -175,7 +218,10 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                           if (isLoading)
                             const Center(child: CircularProgressIndicator())
                           else
-                            AppButton('Send Verification Code', onPressed: _handleSendOtp),
+                            AppButton(
+                              'Send Verification Code',
+                              onPressed: _handleSendOtp,
+                            ),
                           const SizedBox(height: Space.s12),
                         ],
                       ),

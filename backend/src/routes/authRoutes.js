@@ -38,6 +38,21 @@ const otpLimiter = rateLimit({
 
 router.post('/send-otp', otpLimiter, sendOtpHandler);
 router.post('/resend-otp', otpLimiter, sendOtpHandler);
-router.post('/verify-otp', verifyOtpHandler);
+const verifyOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many verification requests. Please try again later.'
+  }
+});
+
+router.post(
+  '/verify-otp',
+  verifyOtpLimiter,
+  verifyOtpHandler
+);
 
 module.exports = router;

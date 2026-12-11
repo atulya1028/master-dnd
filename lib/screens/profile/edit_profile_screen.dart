@@ -20,13 +20,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _phoneController = TextEditingController();
   final _bioController = TextEditingController();
 
+  Widget _avatarBadge(String avatar, {required TextStyle style}) {
+    final icon = switch (avatar) {
+      '🌙' => Icons.dark_mode,
+      '⚡' => Icons.bolt,
+      '🛡️' => Icons.shield_outlined,
+      _ => null,
+    };
+
+    if (icon != null) {
+      return Icon(icon, color: style.color, size: style.fontSize ?? 18);
+    }
+
+    return Text(avatar, style: style);
+  }
+
   late String _selectedAvatar;
   late bool _allowDndAccess;
   late bool _allowContacts;
   late bool _allowNotifications;
   String? _localError;
 
-  final List<String> _avatarChoices = const ['A', 'D', 'M', 'R', 'S', '🌙', '⚡', '🛡️'];
+  final List<String> _avatarChoices = const [
+    'A',
+    'D',
+    'M',
+    'R',
+    'S',
+    '🌙',
+    '⚡',
+    '🛡️',
+  ];
 
   @override
   void initState() {
@@ -38,7 +62,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _selectedAvatar = user?.avatar.isNotEmpty == true ? user!.avatar : 'A';
     _allowDndAccess = user?.notificationPreferences['allowDndAccess'] ?? true;
     _allowContacts = user?.notificationPreferences['allowContacts'] ?? true;
-    _allowNotifications = user?.notificationPreferences['allowNotifications'] ?? true;
+    _allowNotifications =
+        user?.notificationPreferences['allowNotifications'] ?? true;
   }
 
   @override
@@ -57,17 +82,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     setState(() => _localError = null);
-    context.read<AuthBloc>().add(AuthUpdateProfileRequested(
-          name: name,
-          phone: _phoneController.text.trim(),
-          avatar: _selectedAvatar,
-          bio: _bioController.text.trim(),
-          notificationPreferences: {
-            'allowDndAccess': _allowDndAccess,
-            'allowContacts': _allowContacts,
-            'allowNotifications': _allowNotifications,
-          },
-        ));
+    context.read<AuthBloc>().add(
+      AuthUpdateProfileRequested(
+        name: name,
+        phone: _phoneController.text.trim(),
+        avatar: _selectedAvatar,
+        bio: _bioController.text.trim(),
+        notificationPreferences: {
+          'allowDndAccess': _allowDndAccess,
+          'allowContacts': _allowContacts,
+          'allowNotifications': _allowNotifications,
+        },
+      ),
+    );
   }
 
   Future<void> _confirmLogout() async {
@@ -147,7 +174,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   onPressed: _handleSave,
                   child: Text(
                     'Save',
-                    style: context.text.labelLarge!.copyWith(color: c.accent, fontWeight: FontWeight.bold),
+                    style: context.text.labelLarge!.copyWith(
+                      color: c.accent,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
             ],
@@ -169,7 +199,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           border: Border.all(color: c.accent, width: 2.5),
                         ),
                         alignment: Alignment.center,
-                        child: Text(
+                        child: _avatarBadge(
                           _selectedAvatar,
                           style: context.text.displayLarge!.copyWith(
                             fontSize: 40,
@@ -201,7 +231,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: CircleAvatar(
                         radius: 18,
                         backgroundColor: isSelected ? c.accent : c.surfaceAlt,
-                        child: Text(
+                        child: _avatarBadge(
                           av,
                           style: TextStyle(
                             color: isSelected ? c.onAccent : c.textPrimary,
@@ -219,10 +249,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
-                        Icon(Icons.mail_outline, size: 20, color: c.textSecondary),
+                        Icon(
+                          Icons.mail_outline,
+                          size: 20,
+                          color: c.textSecondary,
+                        ),
                         const SizedBox(width: Space.s12),
                         Expanded(
                           child: Text(
@@ -231,7 +268,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: c.armed.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(Radii.pill),
@@ -261,7 +301,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
@@ -279,7 +322,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
@@ -297,7 +343,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: Space.s8),
                 DndCard(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s16,
+                      vertical: 4,
+                    ),
                     child: TextField(
                       controller: _bioController,
                       style: context.text.titleMedium,
@@ -312,26 +361,56 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                 const OverlineText('DND Preferences'),
                 const SizedBox(height: Space.s8),
-                DndGroup(children: [
-                  SwitchListTile(
-                    title: Text('Do Not Disturb access', style: context.text.labelLarge),
-                    subtitle: Text('Allow switching silent modes', style: context.text.bodySmall),
-                    value: _allowDndAccess,
-                    onChanged: (v) => setState(() => _allowDndAccess = v),
-                  ),
-                  SwitchListTile(
-                    title: Text('Contacts matching', style: context.text.labelLarge),
-                    subtitle: Text('Allow VIP contact ring-through', style: context.text.bodySmall),
-                    value: _allowContacts,
-                    onChanged: (v) => setState(() => _allowContacts = v),
-                  ),
-                  SwitchListTile(
-                    title: Text('Reminders & alerts', style: context.text.labelLarge),
-                    subtitle: Text('Notify before scheduled rules start', style: context.text.bodySmall),
-                    value: _allowNotifications,
-                    onChanged: (v) => setState(() => _allowNotifications = v),
-                  ),
-                ]),
+                DndGroup(
+                  children: [
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        title: Text(
+                          'Do Not Disturb access',
+                          style: context.text.labelLarge,
+                        ),
+                        subtitle: Text(
+                          'Allow switching silent modes',
+                          style: context.text.bodySmall,
+                        ),
+                        value: _allowDndAccess,
+                        onChanged: (v) => setState(() => _allowDndAccess = v),
+                      ),
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        title: Text(
+                          'Contacts matching',
+                          style: context.text.labelLarge,
+                        ),
+                        subtitle: Text(
+                          'Allow VIP contact ring-through',
+                          style: context.text.bodySmall,
+                        ),
+                        value: _allowContacts,
+                        onChanged: (v) => setState(() => _allowContacts = v),
+                      ),
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        title: Text(
+                          'Reminders & alerts',
+                          style: context.text.labelLarge,
+                        ),
+                        subtitle: Text(
+                          'Notify before scheduled rules start',
+                          style: context.text.bodySmall,
+                        ),
+                        value: _allowNotifications,
+                        onChanged: (v) =>
+                            setState(() => _allowNotifications = v),
+                      ),
+                    ),
+                  ],
+                ),
 
                 if (_localError != null) ...[
                   const SizedBox(height: Space.s16),

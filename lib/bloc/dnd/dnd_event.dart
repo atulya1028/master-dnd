@@ -14,7 +14,10 @@ class DndLoadRequested extends DndEvent {
 }
 
 class DndToggleProfileRequested extends DndEvent {
-  const DndToggleProfileRequested({required this.profileId, required this.active});
+  const DndToggleProfileRequested({
+    required this.profileId,
+    required this.active,
+  });
   final String profileId;
   final bool active;
 
@@ -23,7 +26,9 @@ class DndToggleProfileRequested extends DndEvent {
 }
 
 class DndSaveProfileRequested extends DndEvent {
-  const DndSaveProfileRequested(this.profile);
+  const DndSaveProfileRequested(this.profile, {this.onCompleted});
+
+  final void Function(bool success)? onCompleted;
   final DndProfile profile;
 
   @override
@@ -31,7 +36,9 @@ class DndSaveProfileRequested extends DndEvent {
 }
 
 class DndDeleteProfileRequested extends DndEvent {
-  const DndDeleteProfileRequested(this.profileId);
+  const DndDeleteProfileRequested(this.profileId, {this.onCompleted});
+
+  final void Function(bool success)? onCompleted;
   final String profileId;
 
   @override

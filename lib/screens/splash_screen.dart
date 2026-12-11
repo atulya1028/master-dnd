@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -21,32 +20,15 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  Timer? _safetyTimer;
-
   @override
   void initState() {
     super.initState();
-    try {
-      if (context.read<AuthBloc>().state is AuthInitial) {
-        context.read<AuthBloc>().add(const AuthCheckRequested());
-      }
-      // Safety guard: if session check takes longer than 4 seconds,
-      // fallback to PhoneLoginScreen automatically so the user is never stuck on splash.
-      _safetyTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted && context.read<AuthBloc>().state is AuthInitial) {
-          debugPrint('[AuthGate] Session check timed out after 4s; showing login screen.');
-          context.read<AuthBloc>().add(const AuthLogoutRequested());
-        }
-      });
-    } catch (e, stack) {
-      debugPrint('[AuthGate.initState] Error: $e\n$stack');
-    }
-  }
 
-  @override
-  void dispose() {
-    _safetyTimer?.cancel();
-    super.dispose();
+    final auth = context.read<AuthBloc>();
+
+    if (auth.state is AuthInitial) {
+      auth.add(const AuthCheckRequested());
+    }
   }
 
   @override
@@ -59,39 +41,96 @@ class _AuthGateState extends State<AuthGate> {
         // Transient operational states (AuthLoading, AuthOtpSentState, AuthFailureState)
         // are handled locally by PhoneLoginScreen & OtpVerificationScreen.
         return current is AuthInitial ||
+            current is AuthSessionCheckFailed ||
+            (current is AuthLoading &&
+                current.message == 'Checking session...') ||
             current is AuthUnauthenticated ||
             current is AuthNeedsProfileFormState ||
             current is AuthenticatedState;
       },
       builder: (context, state) {
         return switch (state) {
-          AuthInitial() => Scaffold(
-              backgroundColor: c.canvas,
-              body: Center(
+          AuthInitial() ||
+          AuthLoading(message: 'Checking session...') => Scaffold(
+            backgroundColor: c.canvas,
+            body: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Space.s24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 88,
+                      height: 88,
+                      decoration: BoxDecoration(
+                        color: c.accentTint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(DndIcons.moon, size: 44, color: c.accent),
+                    ),
+                    const SizedBox(height: Space.s24),
+                    Text('Master DND', style: context.text.displayLarge),
+                    const SizedBox(height: Space.s16),
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: c.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AuthSessionCheckFailed() => Scaffold(
+            backgroundColor: c.canvas,
+            body: SafeArea(
+              child: Center(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(Space.s24),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(color: c.accentTint, shape: BoxShape.circle),
-                        child: Icon(DndIcons.moon, size: 44, color: c.accent),
+                      Icon(Icons.cloud_off_outlined, size: 64, color: c.accent),
+                      const SizedBox(height: Space.s24),
+                      Text(
+                        'Connection unavailable',
+                        textAlign: TextAlign.center,
+                        style: context.text.titleLarge,
+                      ),
+                      const SizedBox(height: Space.s12),
+                      Text(
+                        'We could not verify your session. '
+                        'Check your internet connection and try again.',
+                        textAlign: TextAlign.center,
+                        style: context.text.bodyMedium,
                       ),
                       const SizedBox(height: Space.s24),
-                      Text('Master DND', style: context.text.displayLarge),
-                      const SizedBox(height: Space.s16),
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accent),
+                      FilledButton.icon(
+                        onPressed: () {
+                          context.read<AuthBloc>().add(
+                            const AuthCheckRequested(),
+                          );
+                        },
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try Again'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          context.read<AuthBloc>().add(
+                            const AuthLogoutRequested(),
+                          );
+                        },
+                        child: const Text('Sign Out'),
                       ),
                     ],
                   ),
                 ),
               ),
             ),
+          ),
           AuthNeedsProfileFormState() => const ProfileFormScreen(),
           AuthenticatedState() => const AppShell(),
           _ => const PhoneLoginScreen(),
